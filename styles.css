@@ -346,7 +346,28 @@ svg { display: block; }
 
 /* ---------- Dochody + Kieszonkowe (dwie rubryki) ---------- */
 .income-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-.income-grid .data-table { min-width: 500px; }
+/* na komputerze: obie tabele mieszczą się w swoich kolumnach bez suwaka */
+@media (min-width: 1141px) {
+  .income-grid .table-card { padding: 4px; }
+  .income-grid .table-scroll { overflow-x: hidden; }
+  .income-grid .data-table { min-width: 0; width: 100%; }
+  .income-grid .data-table th { padding: 14px 6px 10px; font-size: .56rem; letter-spacing: .1em; }
+  .income-grid .data-table td { padding: 10px 6px; font-size: .8rem; }
+  .income-grid .data-table th:first-child, .income-grid .data-table td:first-child { padding-left: 12px; width: 30%; }
+  .income-grid .data-table th:last-child, .income-grid .data-table td:last-child { padding-right: 10px; }
+  .income-grid .avatar { width: 28px; height: 28px; border-radius: 8px; }
+  .income-grid .avatar svg { width: 14px; height: 14px; }
+  .income-grid .cell-name { gap: 8px; min-width: 0; overflow: hidden; }
+  .income-grid .cell-name .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .income-grid .badge { font-size: .66rem; padding: 3px 8px 3px 6px; gap: 5px; }
+  .income-grid .type-pill { font-size: .64rem; padding: 2px 7px; }
+  .income-grid .amount { font-size: .8rem; }
+  .income-grid .amt-bar { width: 52px; }
+  .income-grid .icon-act { width: 28px; height: 28px; border-radius: 8px; }
+  .income-grid .icon-act svg { width: 13px; height: 13px; }
+  .income-grid .actions { gap: 4px; }
+  .income-grid .data-table td.muted { font-size: .74rem; }
+}
 .pocket-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 10px 12px; margin: 0 6px 12px; }
 .pocket-title { font-size: 1.05rem; font-weight: 600; letter-spacing: -.02em; }
 .pocket-sub { margin-top: 4px; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -566,10 +587,11 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, .62); -webkit-backdrop-filter
 .noscript { position: fixed; inset: auto 0 0 0; padding: 14px; text-align: center; background: #1a1a1c; color: #fff; }
 
 /* ---------- Responsywność ---------- */
+@media (max-width: 1140px) {
+  .income-grid { grid-template-columns: 1fr; }
+}
 @media (max-width: 980px) {
   .local-chip { display: none; }
-  .income-grid { grid-template-columns: 1fr; }
-  .income-grid .data-table { min-width: 0; }
 }
 @media (max-width: 860px) {
   .summary-grid { grid-template-columns: 1fr; }
