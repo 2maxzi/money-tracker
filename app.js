@@ -695,7 +695,7 @@
   }
 
   function grantPocket(slotKey, amount, dateYmd, auto, createdMs) {
-    state.pocketSlots.push(slotKey);
+    if (!state.pocketSlots.includes(slotKey)) state.pocketSlots.push(slotKey);
     const it = {
       id: 'pk-' + slotKey + (auto ? '' : '-' + uid()),
       name: 'Kieszonkowe',
@@ -745,7 +745,7 @@
   function claimPocket() {
     const now = Date.now();
     const cur = nextPocketSlot(now);
-    if (state.pocketSlots.includes(cur.key)) {
+    if (state.pocket.some(x => x.slot === cur.key)) {
       toast('Kieszonkowe na ten tydzień jest już odebrane');
       return;
     }
@@ -762,7 +762,8 @@
     const total = sum(rows.map(x => x.amount));
     const now = Date.now();
     const cur = nextPocketSlot(now);
-    const claimed = state.pocketSlots.includes(cur.key);
+    // przycisk blokuje się tylko wtedy, gdy wpis na ten tydzień jest na liście
+    const claimed = state.pocket.some(x => x.slot === cur.key);
     const amount = Math.abs(num(state.pocketCfg.amount)) || 50;
     const dayFmt = new Intl.DateTimeFormat('pl-PL', { timeZone: WARSAW_TZ, weekday: 'long', day: 'numeric', month: 'long' });
     const timeFmt = new Intl.DateTimeFormat('pl-PL', { timeZone: WARSAW_TZ, hour: '2-digit', minute: '2-digit' });
