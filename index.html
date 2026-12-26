@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#050505">
   <meta name="description" content="Money Tracker — osobisty śledzik pieniędzy w stylu liquid glass. Saldo, wydatki, dochody i nadchodzące płatności w jednym miejscu.">
   <meta name="mobile-web-app-capable" content="yes">
@@ -154,7 +154,22 @@
         </div>
         <button type="button" class="btn primary" data-action="add" data-kind="income">+ Nowy dochód</button>
       </div>
-      <div class="card glass table-card" id="incomesCard"></div>
+      <div class="income-grid">
+        <div class="card glass table-card" id="incomesCard"></div>
+        <section class="pocket-panel" aria-label="Kieszonkowe">
+          <div class="pocket-head">
+            <div>
+              <h3 class="pocket-title">Kieszonkowe</h3>
+              <p class="pocket-sub" id="pocketSub">—</p>
+            </div>
+            <div class="pocket-actions">
+              <button type="button" class="btn ghost" data-action="pocket-settings">Ustawienia</button>
+              <button type="button" class="btn primary" id="pocketClaim" data-action="pocket-claim">Odbierz 50,00 zł</button>
+            </div>
+          </div>
+          <div class="card glass table-card" id="pocketCard"></div>
+        </section>
+      </div>
     </section>
 
     <!-- ============ UPCOMING ============ -->

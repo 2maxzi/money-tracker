@@ -26,7 +26,7 @@
   ];
   const SOURCE_MAP = Object.fromEntries(SOURCES.map(s => [s.id, s]));
 
-  const ARR = { expense: 'expenses', income: 'incomes', upcoming: 'upcoming' };
+  const ARR = { expense: 'expenses', income: 'incomes', upcoming: 'upcoming', pocket: 'pocket' };
 
   const MONTHS_SHORT = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
   const MONTHS_FULL = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
@@ -106,8 +106,21 @@
     };
   }
 
+  function normalizePocketItem(x) {
+    const slot = /^\d{4}-\d{2}-\d{2}$/.test(x.slot || '') ? x.slot : '';
+    const it = normalizeItem(x);
+    return {
+      ...it,
+      name: String(x.name || 'Kieszonkowe'),
+      slot,
+      auto: !!x.auto,
+    };
+  }
+
   function normalizeState(s) {
     const o = s && typeof s === 'object' ? s : {};
+    const cfg = o.pocketCfg && typeof o.pocketCfg === 'object' ? o.pocketCfg : {};
+    const cfgAmount = Math.abs(num(cfg.amount));
     return {
       startingBalance: num(o.startingBalance),
       expenses: (Array.isArray(o.expenses) ? o.expenses : []).map(x => ({
@@ -126,6 +139,10 @@
         type: x.type === 'Fixed' ? 'Fixed' : 'Flexible',
         paid: !!x.paid,
       })),
+      pocket: (Array.isArray(o.pocket) ? o.pocket : []).map(normalizePocketItem),
+      pocketCfg: { amount: cfgAmount > 0 ? cfgAmount : 50, enabled: cfg.enabled !== false },
+      pocketSince: num(o.pocketSince),
+      pocketSlots: (Array.isArray(o.pocketSlots) ? o.pocketSlots : []).map(String),
     };
   }
 
@@ -153,7 +170,10 @@
 
   // pierwsze uruchomienie: pusta aplikacja (bez danych przykładowych)
   function seedState() {
-    return { startingBalance: 0, expenses: [], incomes: [], upcoming: [] };
+    return {
+      startingBalance: 0, expenses: [], incomes: [], upcoming: [],
+      pocket: [], pocketCfg: { amount: 50, enabled: true }, pocketSince: 0, pocketSlots: [],
+    };
   }
 
   /* ---------- Animowane liczby ---------- */
@@ -189,6 +209,7 @@
     return [
       ...state.expenses.map(x => ({ date: x.date, amount: x.amount, kind: 'exp' })),
       ...state.incomes.map(x => ({ date: x.date, amount: x.amount, kind: 'inc' })),
+      ...state.pocket.map(x => ({ date: x.date, amount: x.amount, kind: 'inc' })),
       ...state.upcoming.filter(x => x.paid).map(x => ({ date: x.date, amount: x.amount, kind: 'up' })),
     ];
   }
@@ -222,7 +243,7 @@
 
   /* ---------- Saldo konta ---------- */
   function balanceParts() {
-    const inc = sum(state.incomes.map(x => x.amount));
+    const inc = sum(state.incomes.map(x => x.amount)) + sum(state.pocket.map(x => x.amount));
     const exp = sum(state.expenses.map(x => x.amount));
     const up = sum(state.upcoming.filter(x => x.paid).map(x => x.amount));
     return { inc, exp, up, balance: state.startingBalance + inc - exp - up };
@@ -294,7 +315,7 @@
 
   function renderSummary(r) {
     const exps = state.expenses.filter(x => inRange(x.date, r));
-    const incs = state.incomes.filter(x => inRange(x.date, r));
+    const incs = [...state.incomes, ...state.pocket].filter(x => inRange(x.date, r));
     const expT = sum(exps.map(x => x.amount));
     const incT = sum(incs.map(x => x.amount));
     const left = incT - expT;
@@ -624,6 +645,172 @@
     </table></div>`;
   }
 
+  /* ---------- Kieszonkowe: co tydzień w niedzielę 20:00 (czas polski) ---------- */
+  const WARSAW_TZ = 'Europe/Warsaw';
+  const POCKET_HOUR = 20;
+  const wFmt = new Intl.DateTimeFormat('en-GB', {
+    timeZone: WARSAW_TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  });
+
+  function warsawParts(ms) {
+    const p = {};
+    for (const part of wFmt.formatToParts(new Date(ms))) p[part.type] = part.value;
+    return { y: Number(p.year), m: Number(p.month), d: Number(p.day), h: Number(p.hour), min: Number(p.minute), s: Number(p.second) };
+  }
+
+  // różnica czasu Warszawa − UTC w danym momencie (ms)
+  function warsawOffset(ms) {
+    const p = warsawParts(ms);
+    return Date.UTC(p.y, p.m - 1, p.d, p.h, p.min, p.s) - Math.floor(ms / 1000) * 1000;
+  }
+
+  // godzina w Warszawie → znacznik czasu (ms)
+  function warsawInstant(y, m, d, h, min) {
+    const guess = Date.UTC(y, m - 1, d, h, min, 0);
+    let t = guess - warsawOffset(guess);
+    t = guess - warsawOffset(t);
+    return t;
+  }
+
+  const shiftDate = (y, m, d, days) => {
+    const x = new Date(Date.UTC(y, m - 1, d + days));
+    return { y: x.getUTCFullYear(), m: x.getUTCMonth() + 1, d: x.getUTCDate() };
+  };
+  const slotKeyOf = (y, m, d) => `${y}-${pad2(m)}-${pad2(d)}`;
+  const slotInstant = (y, m, d) => warsawInstant(y, m, d, POCKET_HOUR, 0);
+  const ymdInWarsaw = ms => { const p = warsawParts(ms); return `${p.y}-${pad2(p.m)}-${pad2(p.d)}`; };
+
+  // najbliższa niedziela 20:00 (czas polski) po podanym momencie
+  function nextPocketSlot(nowMs) {
+    const p = warsawParts(nowMs);
+    const wd = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay(); // 0 = niedziela
+    let ahead = (7 - wd) % 7;
+    let dt = shiftDate(p.y, p.m, p.d, ahead);
+    if (slotInstant(dt.y, dt.m, dt.d) <= nowMs) {
+      ahead += 7;
+      dt = shiftDate(p.y, p.m, p.d, ahead);
+    }
+    return { ...dt, key: slotKeyOf(dt.y, dt.m, dt.d), instant: slotInstant(dt.y, dt.m, dt.d) };
+  }
+
+  function grantPocket(slotKey, amount, dateYmd, auto, createdMs) {
+    state.pocketSlots.push(slotKey);
+    const it = {
+      id: 'pk-' + slotKey + (auto ? '' : '-' + uid()),
+      name: 'Kieszonkowe',
+      amount: Math.abs(num(amount)) || 50,
+      date: dateYmd || toYMD(today()),
+      createdAt: createdMs || Date.now(),
+      slot: slotKey,
+      auto: !!auto,
+    };
+    state.pocket.push(it);
+    return it;
+  }
+
+  // dodaje zaległe kieszonkowe (niedziele 20:00, które już minęły, a nie zostały odebrane)
+  function runPocketAuto(notify = true) {
+    let changed = false;
+    if (!state.pocketSince) {
+      state.pocketSince = Date.now();
+      changed = true;
+    }
+    if (state.pocketCfg.enabled) {
+      const now = Date.now();
+      const cur = nextPocketSlot(now);
+      const due = [];
+      for (let k = 1; k <= 60; k++) {
+        const dt = shiftDate(cur.y, cur.m, cur.d, -7 * k);
+        const inst = slotInstant(dt.y, dt.m, dt.d);
+        if (inst <= state.pocketSince) break;
+        if (inst > now) continue;
+        const key = slotKeyOf(dt.y, dt.m, dt.d);
+        if (!state.pocketSlots.includes(key)) due.push({ key, inst });
+      }
+      if (due.length) {
+        due.sort((a, b) => a.inst - b.inst);
+        for (const s of due) grantPocket(s.key, state.pocketCfg.amount, s.key, true, s.inst);
+        changed = true;
+        if (notify) {
+          const total = due.length * (Math.abs(num(state.pocketCfg.amount)) || 50);
+          toast(`Kieszonkowe dodane automatycznie: +${fmt(total)}`);
+        }
+      }
+    }
+    if (changed) saveState();
+    return changed;
+  }
+
+  function claimPocket() {
+    const now = Date.now();
+    const cur = nextPocketSlot(now);
+    if (state.pocketSlots.includes(cur.key)) {
+      toast('Kieszonkowe na ten tydzień jest już odebrane');
+      return;
+    }
+    const amount = Math.abs(num(state.pocketCfg.amount)) || 50;
+    grantPocket(cur.key, amount, ymdInWarsaw(now), false, now);
+    saveState();
+    renderAll();
+    pulseBalance('up', amount);
+    toast(`Odebrano kieszonkowe: +${fmt(amount)}`);
+  }
+
+  function renderPocket() {
+    const rows = [...state.pocket].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+    const total = sum(rows.map(x => x.amount));
+    const now = Date.now();
+    const cur = nextPocketSlot(now);
+    const claimed = state.pocketSlots.includes(cur.key);
+    const amount = Math.abs(num(state.pocketCfg.amount)) || 50;
+    const dayFmt = new Intl.DateTimeFormat('pl-PL', { timeZone: WARSAW_TZ, weekday: 'long', day: 'numeric', month: 'long' });
+    const timeFmt = new Intl.DateTimeFormat('pl-PL', { timeZone: WARSAW_TZ, hour: '2-digit', minute: '2-digit' });
+    const nextTxt = `${dayFmt.format(cur.instant)} o ${timeFmt.format(cur.instant)}`;
+
+    const base = rows.length
+      ? `${plural(rows.length, 'wpis', 'wpisy', 'wpisów')} · łącznie ${fmt(total)}`
+      : 'Jeszcze nic tu nie ma';
+    let plan = '';
+    if (claimed) plan = `Odebrane w tym tygodniu · następne ${nextTxt}`;
+    else if (state.pocketCfg.enabled) plan = `Automatycznie ${nextTxt}, jeśli nie odbierzesz wcześniej`;
+    else plan = 'Automat wyłączony · możesz odebrać ręcznie';
+    $('#pocketSub').textContent = `${base} · ${plan}`;
+
+    const btn = $('#pocketClaim');
+    if (btn) {
+      btn.disabled = claimed;
+      btn.textContent = claimed ? 'Odebrane w tym tygodniu' : `Odbierz ${fmt(amount)}`;
+    }
+
+    const card = $('#pocketCard');
+    if (!rows.length) {
+      card.innerHTML = emptyState(ICONS.wallet, 'Brak kieszonkowego', `Kliknij „Odbierz”, aby dodać wpis od razu, albo poczekaj na automat (${nextTxt}).`);
+      return;
+    }
+    const max = Math.max(...rows.map(x => x.amount), 1);
+    let idx = 0;
+    const body = groupByMonth(rows).map(([key, list]) => {
+      const mTotal = sum(list.map(x => x.amount));
+      let html = groupHeader(monthLabel(`${key}-01`), `+${fmt(mTotal)}`, 5);
+      for (const x of list) {
+        const pct = Math.max(5, Math.round((x.amount / max) * 100));
+        html += `<tr data-id="${esc(x.id)}" ${rowAttrs(x.id, idx++)}>
+          <td><div class="cell-name"><span class="avatar" aria-hidden="true">${ICONS.wallet}</span><span class="name">${esc(x.name)}</span></div></td>
+          <td><span class="badge" style="--c:#a1a1aa">${x.auto ? 'Automatycznie' : 'Ręcznie'}</span></td>
+          <td class="muted nowrap">${fmtDate(x.date)}</td>
+          ${amountCell('+', x.amount, pct)}
+          <td class="num"><div class="actions"><button type="button" class="icon-act danger" data-action="delete" data-kind="pocket" data-id="${esc(x.id)}" aria-label="Usuń" title="Usuń">${ICONS.trash}</button></div></td>
+        </tr>`;
+      }
+      return html;
+    }).join('');
+    card.innerHTML = `<div class="table-scroll"><table class="data-table pocket-table" aria-label="Tabela kieszonkowego">
+      <thead><tr><th scope="col">Nazwa</th><th scope="col">Sposób</th><th scope="col">Data</th><th scope="col" class="num">Kwota</th><th scope="col" class="num"><span class="sr-only">Akcje</span></th></tr></thead>
+      <tbody>${body}</tbody>
+    </table></div>`;
+  }
+
   function renderUpcoming() {
     const todayY = toYMD(today());
     const rows = [...state.upcoming];
@@ -674,6 +861,7 @@
     renderCharts(r);
     renderExpenses();
     renderIncomes();
+    renderPocket();
     renderUpcoming();
   }
 
@@ -707,6 +895,12 @@
         + `<div class="field-row">${amountField(amountVal)}${dateField}</div>`
         + `<div class="field-row">${catField}${typeField}</div>`;
     }
+    if (kind === 'pocket') {
+      const on = item.enabled !== false;
+      return amountField(amountVal)
+        + `<label class="check check-field"><input type="checkbox" name="enabled"${on ? ' checked' : ''}><span class="box" aria-hidden="true">${ICONS.check}</span><span>Dodawaj automatycznie w niedzielę o 20:00</span></label>`
+        + '<p class="field-hint">Czas polski (Warszawa). Jeśli klikniesz „Odbierz” wcześniej, wpis doda się od razu, a automat pominie ten tydzień. Kwota trafia do salda konta.</p>';
+    }
     if (kind === 'income') {
       const sourceField = `<div class="field"><label for="f-source">Źródło / kategoria</label><select id="f-source" name="source">${optionsHtml(SOURCES.map(s => [s.id, s.id]), item.source || 'Wynagrodzenie')}</select></div>`;
       return nameField('np. Wynagrodzenie')
@@ -728,9 +922,10 @@
       income: isEdit ? 'Edytuj dochód' : 'Nowy dochód',
       upcoming: isEdit ? 'Edytuj upcoming' : 'Nowy upcoming',
       balance: 'Saldo startowe',
+      pocket: 'Kieszonkowe — ustawienia',
     };
     $('#modalTitle').textContent = titles[kind] || 'Nowy wpis';
-    $('#modalSubmit').textContent = kind === 'balance' ? 'Zapisz saldo' : (isEdit ? 'Zapisz zmiany' : 'Dodaj');
+    $('#modalSubmit').textContent = kind === 'balance' ? 'Zapisz saldo' : (kind === 'pocket' ? 'Zapisz' : (isEdit ? 'Zapisz zmiany' : 'Dodaj'));
     $('#modalBody').innerHTML = formFields(kind, item || {});
     const err = $('#formError');
     err.textContent = '';
@@ -770,6 +965,17 @@
     const amountInput = $('#f-amount', modalForm);
     if (amountInput) amountInput.classList.remove('invalid');
     const amount = parseAmount(fd.get('amount'));
+
+    if (kind === 'pocket') {
+      if (!Number.isFinite(amount) || amount <= 0) return fail('Kwota musi być liczbą większą od zera.', amountInput);
+      state.pocketCfg.amount = Math.round(amount * 100) / 100;
+      state.pocketCfg.enabled = fd.get('enabled') === 'on';
+      saveState();
+      closeModal();
+      renderAll();
+      toast('Ustawienia kieszonkowego zapisane');
+      return;
+    }
 
     if (kind === 'balance') {
       if (!Number.isFinite(amount)) return fail('Podaj poprawną kwotę, np. 5200 lub 5200,50.', amountInput);
@@ -846,7 +1052,7 @@
     const [item] = arr.splice(idx, 1);
     saveState();
     renderAll();
-    const label = { expense: 'wydatek', income: 'dochód', upcoming: 'pozycję' }[kind];
+    const label = { expense: 'wydatek', income: 'dochód', upcoming: 'pozycję', pocket: 'wpis kieszonkowego' }[kind];
     toast(`Usunięto ${label}`, () => {
       arr.splice(Math.min(idx, arr.length), 0, item);
       saveState();
@@ -927,6 +1133,8 @@
       if (it) openModal(act.dataset.kind, it);
     } else if (action === 'delete') deleteItem(act.dataset.kind, act.dataset.id);
     else if (action === 'close') closeModal();
+    else if (action === 'pocket-claim') claimPocket();
+    else if (action === 'pocket-settings') openModal('pocket', { amount: state.pocketCfg.amount, enabled: state.pocketCfg.enabled });
     else if (action === 'edit-balance') openModal('balance', { amount: state.startingBalance });
   });
 
@@ -1041,16 +1249,35 @@
             state = normalizeState(raw);
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* brak miejsca */ }
             seenRows.clear();
+            runPocketAuto(false);
             renderAll();
           },
           toast,
         });
       } catch (e) { cloudApi = null; }
     }
+    runPocketAuto(false);
     setTab(ui.tab);
+    // kieszonkowe: sprawdzaj też w trakcie działania aplikacji
+    setInterval(() => { if (runPocketAuto()) renderAll(); }, 30000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && runPocketAuto()) renderAll();
+    });
+    blockMobileZoom();
     window.addEventListener('resize', moveIndicator);
     initStars();
     registerServiceWorker();
+  }
+
+  // Telefon: bez powiększania (pinch / podwójne dotknięcie) i bez przesuwania w bok
+  function blockMobileZoom() {
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => {
+      document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+    });
+    document.addEventListener('touchmove', e => {
+      if (e.touches && e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
   }
 
   // Aplikacja jako PWA: działa też bez internetu (pliki z pamięci podręcznej)
