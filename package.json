@@ -1,0 +1,10 @@
+{
+  "name": "money-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Money Tracker w stylu liquid glass — saldo, wydatki, dochody i upcoming expenses. PWA z chmurą (Supabase).",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}

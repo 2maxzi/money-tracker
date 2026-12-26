@@ -1,0 +1,32 @@
+name: Import plikow
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pobierz pliki i sprawdz sumy
+        run: |
+          set -euo pipefail
+          mkdir -p icons
+          curl -fsSL https://paste.rs/nACbb -o app.js
+          curl -fsSL https://paste.rs/PE765 -o cloud.js
+          curl -fsSL https://paste.rs/9FtwQ -o icons/apple-touch-icon.png
+          curl -fsSL https://paste.rs/I3K75 -o icons/icon-192.png
+          echo "6edaee0d9ec3da0633bf39dd9331b64d600e5318f8c539b00d3d8e0378cae922  app.js" | sha256sum -c -
+          echo "83594bb029eb79ce0a81ca57a0864592954fc72b4d261cb87bda3585e7f9a11a  cloud.js" | sha256sum -c -
+          echo "a10ce6ce96a39ef168f89849290e287e9bf973c73be4fa97c685d0f6bca98cd4  icons/apple-touch-icon.png" | sha256sum -c -
+          echo "48f4cca5ba899ca6706d4a408ff9150a76267b113c017d08d1d5e311c5eafd0a  icons/icon-192.png" | sha256sum -c -
+      - name: Commit i push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app.js cloud.js icons
+          git commit -m "Aplikacja: logika, chmura, ikony PWA" || echo "brak zmian"
+          git push
