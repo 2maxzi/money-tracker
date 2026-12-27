@@ -766,10 +766,6 @@
   function claimPocket() {
     const now = Date.now();
     const cur = nextPocketSlot(now);
-    if (state.pocket.some(x => x.slot === cur.key)) {
-      toast('Pocket money is already claimed for this week');
-      return;
-    }
     const amount = Math.abs(num(state.pocketCfg.amount)) || 50;
     grantPocket(cur.key, amount, ymdInWarsaw(now), false, now);
     saveState();
@@ -794,15 +790,14 @@
       ? `${plural(rows.length, 'entry', 'entries')} · total ${fmt(total)}`
       : 'Nothing here yet';
     let plan = '';
-    if (claimed) plan = `Claimed this week · next ${nextTxt}`;
-    else if (state.pocketCfg.enabled) plan = `Automatic on ${nextTxt} if you do not claim earlier`;
-    else plan = 'Auto is off · you can claim manually';
+    if (state.pocketCfg.enabled) plan = `Automatic on ${nextTxt} · ${claimed ? 'claimed this week, you can claim again any time' : 'you can claim any time'}`;
+    else plan = `Auto is off · ${claimed ? 'claimed this week, you can claim again any time' : 'you can claim any time'}`;
     $('#pocketSub').textContent = `${base} · ${plan}`;
 
     const btn = $('#pocketClaim');
     if (btn) {
-      btn.disabled = claimed;
-      btn.textContent = claimed ? 'Claimed this week' : `Claim ${fmt(amount)}`;
+      btn.disabled = false;
+      btn.textContent = `Claim ${fmt(amount)}`;
     }
 
     const card = $('#pocketCard');
