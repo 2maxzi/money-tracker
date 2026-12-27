@@ -89,7 +89,15 @@
 
   /* ---------- Stan i zapis ---------- */
   let state = loadState();
-  const ui = { tab: 'przeglad', period: 'miesiac' };
+  const TABLE_PAGE = 100;
+  const ui = { tab: 'przeglad', period: 'miesiac', limit: { expense: TABLE_PAGE, income: TABLE_PAGE, pocket: TABLE_PAGE } };
+  function resetTableLimits() {
+    ui.limit = { expense: TABLE_PAGE, income: TABLE_PAGE, pocket: TABLE_PAGE };
+  }
+  function moreHtml(kind, total, shown) {
+    if (total <= shown) return '';
+    return `<div class="more-wrap"><button type="button" class="btn ghost more-btn" data-action="show-more" data-kind="${kind}">Show more (${total - shown} left)</button></div>`;
+  }
   const seenRows = new Set();
   const shown = new Map();
 
@@ -587,8 +595,9 @@
       card.innerHTML = emptyState(ICONS.receipt, 'No expenses yet', 'Click "+ New expense" to add your first entry.');
       return;
     }
+    const visible = rows.slice(0, Math.max(TABLE_PAGE, ui.limit.expense));
     let idx = 0;
-    const body = groupByMonth(rows).map(([key, list]) => {
+    const body = groupByMonth(visible).map(([key, list]) => {
       const mTotal = sum(list.map(x => x.amount));
       let html = groupHeader(monthLabel(`${key}-01`), `−${fmt(mTotal)}`, 6);
       for (const x of list) {
@@ -608,7 +617,7 @@
     card.innerHTML = `<div class="table-scroll"><table class="data-table" aria-label="Expenses table">
       <thead><tr><th scope="col">Name</th><th scope="col">Category</th><th scope="col">Type</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col" class="num"><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>${body}</tbody>
-    </table></div>`;
+    </table></div>` + moreHtml('expense', rows.length, visible.length);
   }
 
   function renderIncomes() {
@@ -625,8 +634,9 @@
       card.innerHTML = emptyState(ICONS.wallet, 'No income yet', 'Click "+ New income" to add your first entry.');
       return;
     }
+    const visible = rows.slice(0, Math.max(TABLE_PAGE, ui.limit.income));
     let idx = 0;
-    const body = groupByMonth(rows).map(([key, list]) => {
+    const body = groupByMonth(visible).map(([key, list]) => {
       const mTotal = sum(list.map(x => x.amount));
       let html = groupHeader(monthLabel(`${key}-01`), `+${fmt(mTotal)}`, 6);
       for (const x of list) {
@@ -646,7 +656,7 @@
     card.innerHTML = `<div class="table-scroll"><table class="data-table" aria-label="Income table">
       <thead><tr><th scope="col">Name</th><th scope="col">Source</th><th scope="col">Type</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col" class="num"><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>${body}</tbody>
-    </table></div>`;
+    </table></div>` + moreHtml('income', rows.length, visible.length);
   }
 
   /* ---------- Kieszonkowe: co tydzień w niedzielę 20:00 (czas polski) ---------- */
@@ -794,8 +804,9 @@
       return;
     }
     const max = Math.max(...rows.map(x => x.amount), 1);
+    const visible = rows.slice(0, Math.max(TABLE_PAGE, ui.limit.pocket));
     let idx = 0;
-    const body = groupByMonth(rows).map(([key, list]) => {
+    const body = groupByMonth(visible).map(([key, list]) => {
       const mTotal = sum(list.map(x => x.amount));
       let html = groupHeader(monthLabel(`${key}-01`), `+${fmt(mTotal)}`, 5);
       for (const x of list) {
@@ -813,7 +824,7 @@
     card.innerHTML = `<div class="table-scroll"><table class="data-table pocket-table" aria-label="Pocket money table">
       <thead><tr><th scope="col">Name</th><th scope="col">Method</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col" class="num"><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>${body}</tbody>
-    </table></div>`;
+    </table></div>` + moreHtml('pocket', rows.length, visible.length);
   }
 
   function renderUpcoming() {
@@ -1031,6 +1042,7 @@
       if (!key) return;
       const backup = state[key].slice();
       state[key] = [];
+      resetTableLimits();
       saveState();
       closeModal();
       renderAll();
@@ -1386,6 +1398,7 @@
         err.classList.add('show');
       };
       if (!items.length) return fail('No rows to import. Choose a CSV file or paste rows with a date and an amount.');
+      resetTableLimits();
       const now = Date.now();
       const addedIds = new Set();
       items.forEach((it, i) => {
@@ -1519,6 +1532,12 @@
     else if (action === 'import-csv') openImport();
     else if (action === 'import-close') closeImport();
     else if (action === 'clear') openClearConfirm(act.dataset.kind);
+    else if (action === 'show-more') {
+      const k = act.dataset.kind;
+      if (k === 'expense') { ui.limit.expense += TABLE_PAGE; renderExpenses(); }
+      else if (k === 'income') { ui.limit.income += TABLE_PAGE; renderIncomes(); }
+      else if (k === 'pocket') { ui.limit.pocket += TABLE_PAGE; renderPocket(); }
+    }
   });
 
   document.addEventListener('change', e => {
