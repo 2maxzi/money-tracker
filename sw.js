@@ -1,5 +1,5 @@
 /* Money Tracker · service worker (offline: pliki aplikacji z pamięci podręcznej) */
-const CACHE = 'money-tracker-v13';
+const CACHE = 'money-tracker-v14';
 const ASSETS = [
   './',
   './index.html',

@@ -823,7 +823,7 @@
           <td><span class="badge" style="--c:#a1a1aa">${x.auto ? 'Automatic' : 'Manual'}</span></td>
           <td class="muted nowrap">${fmtDate(x.date)}</td>
           ${amountCell('+', x.amount, pct)}
-          <td class="num"><div class="actions"><button type="button" class="icon-act danger" data-action="delete" data-kind="pocket" data-id="${esc(x.id)}" aria-label="Delete" title="Delete">${ICONS.trash}</button></div></td>
+          <td class="num"><div class="actions">${actBtns('pocket', x.id)}</div></td>
         </tr>`;
       }
       return html;
@@ -949,6 +949,11 @@
         + `<div class="field-row">${catField}${typeField}</div>`;
     }
     if (kind === 'pocket') {
+      if (item.id) {
+        return nameField('e.g. Pocket money')
+          + `<div class="field-row">${amountField(amountVal)}${dateField}</div>`
+          + '<p class="field-hint">This changes only this one entry. The weekly amount and the automatic add are in Settings.</p>';
+      }
       const on = item.enabled !== false;
       return amountField(amountVal)
         + `<label class="check check-field"><input type="checkbox" name="enabled"${on ? ' checked' : ''}><span class="box" aria-hidden="true">${ICONS.check}</span><span>Add automatically every Sunday at 20:00</span></label>`
@@ -983,10 +988,10 @@
         ? (subkind === 'income' ? 'Edit upcoming income' : 'Edit upcoming expense')
         : (subkind === 'income' ? 'New upcoming income' : 'New upcoming expense'),
       balance: 'Starting balance',
-      pocket: 'Pocket money settings',
+      pocket: isEdit ? 'Edit pocket money' : 'Pocket money settings',
     };
     $('#modalTitle').textContent = titles[kind] || 'New entry';
-    $('#modalSubmit').textContent = kind === 'balance' ? 'Save balance' : (kind === 'pocket' ? 'Save' : (isEdit ? 'Save changes' : 'Add'));
+    $('#modalSubmit').textContent = kind === 'balance' ? 'Save balance' : (isEdit ? 'Save changes' : (kind === 'pocket' ? 'Save' : 'Add'));
     $('#modalBody').innerHTML = formFields(kind, item || {}, subkind);
     const err = $('#formError');
     err.textContent = '';
@@ -1063,6 +1068,23 @@
     }
 
     if (kind === 'pocket') {
+      if (id) {
+        const it = findItem('pocket', id);
+        if (!it) return;
+        const name = String(fd.get('name') || '').trim();
+        const date = String(fd.get('date') || '');
+        const nameInput = $('#f-name', modalForm);
+        if (nameInput) nameInput.classList.remove('invalid');
+        if (!name) return fail('Enter a name.', nameInput);
+        if (!Number.isFinite(amount) || amount <= 0) return fail('Amount must be a number greater than zero.', amountInput);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail('Choose a valid date.');
+        Object.assign(it, { name, amount, date });
+        saveState();
+        closeModal();
+        renderAll();
+        toast('Changes saved');
+        return;
+      }
       if (!Number.isFinite(amount) || amount <= 0) return fail('Amount must be a number greater than zero.', amountInput);
       state.pocketCfg.amount = Math.round(amount * 100) / 100;
       state.pocketCfg.enabled = fd.get('enabled') === 'on';
