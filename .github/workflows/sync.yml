@@ -21,12 +21,12 @@ jobs:
               if curl -fsSL --max-time 40 "$u" -o "$out" 2>/dev/null && echo "$sha  $out" | sha256sum -c - >/dev/null 2>&1; then
                 echo "ok $out from $u"; return 0
               fi
-              sleep 2
+              sleep 3
             done
             echo "FAILED $out"; return 1
           }
           fetch cloud.js 608c2bbc2cc02ed1fbc973781fcacbc9d8722a150b18112d169323d02474d4f9 https://envs.sh/Mk1vU770.js https://dpaste.com/6URQGTCRJ.txt
-          fetch sw.js a1433fe7551bbd89982d809086855b9abe0e93f0263e924d54462b5deddc80 https://envs.sh/nZWrkrZy.js https://dpaste.com/F83CGFLJ9.txt
+          echo "a1433fe7551bbd89982d809086855b9abe0e93f0263e924d54462b5deddc80  sw.js" | sha256sum -c -
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
