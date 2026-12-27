@@ -387,7 +387,7 @@ svg { display: block; }
 .pocket-actions .btn { padding: 9px 16px; font-size: .82rem; }
 .panel-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .panel-actions .btn { padding: 9px 16px; font-size: .82rem; }
-.more-wrap { display: flex; justify-content: center; padding: 10px 8px 12px; }
+.more-wrap { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; padding: 10px 8px 12px; }
 .more-btn { padding: 9px 18px; font-size: .82rem; }
 
 /* ---------- Nagłówki paneli i przyciski ---------- */

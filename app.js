@@ -95,8 +95,15 @@
     ui.limit = { expense: TABLE_PAGE, income: TABLE_PAGE, pocket: TABLE_PAGE };
   }
   function moreHtml(kind, total, shown) {
-    if (total <= shown) return '';
-    return `<div class="more-wrap"><button type="button" class="btn ghost more-btn" data-action="show-more" data-kind="${kind}">Show more (${total - shown} left)</button></div>`;
+    const btns = [];
+    if (shown > TABLE_PAGE) btns.push(`<button type="button" class="btn ghost more-btn" data-action="show-less" data-kind="${kind}" data-shown="${shown}">Show less</button>`);
+    if (total > shown) btns.push(`<button type="button" class="btn ghost more-btn" data-action="show-more" data-kind="${kind}">Show more (${total - shown} left)</button>`);
+    return btns.length ? `<div class="more-wrap">${btns.join('')}</div>` : '';
+  }
+  function renderTable(kind) {
+    if (kind === 'expense') renderExpenses();
+    else if (kind === 'income') renderIncomes();
+    else if (kind === 'pocket') renderPocket();
   }
   const seenRows = new Set();
   const shown = new Map();
@@ -1534,9 +1541,11 @@
     else if (action === 'clear') openClearConfirm(act.dataset.kind);
     else if (action === 'show-more') {
       const k = act.dataset.kind;
-      if (k === 'expense') { ui.limit.expense += TABLE_PAGE; renderExpenses(); }
-      else if (k === 'income') { ui.limit.income += TABLE_PAGE; renderIncomes(); }
-      else if (k === 'pocket') { ui.limit.pocket += TABLE_PAGE; renderPocket(); }
+      if (k in ui.limit) { ui.limit[k] += TABLE_PAGE; renderTable(k); }
+    } else if (action === 'show-less') {
+      const k = act.dataset.kind;
+      const shown = Number(act.dataset.shown) || TABLE_PAGE;
+      if (k in ui.limit) { ui.limit[k] = Math.max(TABLE_PAGE, shown - TABLE_PAGE); renderTable(k); }
     }
   });
 
