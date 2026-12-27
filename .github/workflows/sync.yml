@@ -26,7 +26,7 @@ jobs:
             echo "FAILED $out"; return 1
           }
           fetch cloud.js 608c2bbc2cc02ed1fbc973781fcacbc9d8722a150b18112d169323d02474d4f9 https://envs.sh/Mk1vU770.js https://dpaste.com/6URQGTCRJ.txt
-          echo "a1433fe7551bbd89982d809086855b9abe0e93f0263e924d54462b5deddc80  sw.js" | sha256sum -c -
+          echo "a1433fe7551bbd89982d809086855b9abe0e93f0263e924dba54462b5deddc80  sw.js" | sha256sum -c -
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
