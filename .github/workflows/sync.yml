@@ -1,0 +1,29 @@
+name: sync
+on: push
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download files
+        run: |
+          set -e
+          curl -fsSL https://envs.sh/Kgi09tYX.txt -o app.js
+          curl -fsSL https://envs.sh/g9M7Of2I.txt -o styles.css
+          curl -fsSL https://envs.sh/op4x0G2R.txt -o index.html
+          curl -fsSL https://envs.sh/JiepA1zv.txt -o sw.js
+          sha256sum -c - <<'SUMS'
+          526df16cbcd4cedcebc2cdd876dc519798a85a1ef1fca67b4b78a1542229a40b  app.js
+          5d931086d19a50cad4f0be220cd24b5fe312cac7aea74492b2fb1eb570138ac3  styles.css
+          00b7f7456191306fea323399efacbf2057750ed9b34f4349d68c73c5750260f8  index.html
+          18d3328437a338335a899ddee4804f3e8b4f8e9f639502ec5cda6319212a826c  sw.js
+          SUMS
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app.js styles.css index.html sw.js
+          git commit -m "Add Show less button (v13)" || echo "no changes"
+          git push
