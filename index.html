@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="pl">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#050505">
-  <meta name="description" content="Money Tracker — osobisty śledzik pieniędzy w stylu liquid glass. Saldo, wydatki, dochody i nadchodzące płatności w jednym miejscu.">
+  <meta name="description" content="Money Tracker — personal money tracker in liquid glass style. Balance, expenses, income and upcoming payments in one place.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Money Tracker">
-  <title>Money Tracker — twój portfel pod kontrolą</title>
+  <title>Money Tracker — your wallet under control</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -24,60 +24,60 @@
   </div>
 
   <header class="topbar glass">
-    <a class="brand" href="#" id="brand" aria-label="Money Tracker — przejdź do przeglądu">
+    <a class="brand" href="#" id="brand" aria-label="Money Tracker — go to overview">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5 20.5 12 12 20.5 3.5 12Z"/><path d="M12 8.5 15.5 12 12 15.5 8.5 12Z" fill="currentColor" stroke="none"/></svg></span>
       <span class="brand-name">Money<span>Tracker</span></span>
     </a>
-    <nav class="tabs" id="tabs" role="tablist" aria-label="Nawigacja główna">
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Main navigation">
       <span class="tab-indicator" id="tabIndicator" aria-hidden="true"></span>
-      <button type="button" class="tab active" role="tab" data-tab="przeglad" aria-selected="true" aria-controls="panel-przeglad">Przegląd</button>
-      <button type="button" class="tab" role="tab" data-tab="wydatki" aria-selected="false" aria-controls="panel-wydatki">Wydatki</button>
-      <button type="button" class="tab" role="tab" data-tab="dochody" aria-selected="false" aria-controls="panel-dochody">Dochody</button>
+      <button type="button" class="tab active" role="tab" data-tab="przeglad" aria-selected="true" aria-controls="panel-przeglad">Overview</button>
+      <button type="button" class="tab" role="tab" data-tab="wydatki" aria-selected="false" aria-controls="panel-wydatki">Expenses</button>
+      <button type="button" class="tab" role="tab" data-tab="dochody" aria-selected="false" aria-controls="panel-dochody">Income</button>
       <button type="button" class="tab" role="tab" data-tab="upcoming" aria-selected="false" aria-controls="panel-upcoming">Upcoming</button>
     </nav>
-    <button type="button" class="local-chip cloud-chip" id="cloudChip" data-tone="local" title="Dane zapisują się w tej przeglądarce. Kliknij, aby włączyć chmurę.">
-      <span class="dot" aria-hidden="true"></span><span id="cloudChipText">Zapis lokalny</span>
+    <button type="button" class="local-chip cloud-chip" id="cloudChip" data-tone="local" title="Data is saved in this browser. Click to turn on cloud sync.">
+      <span class="dot" aria-hidden="true"></span><span id="cloudChipText">Local storage</span>
     </button>
   </header>
 
   <main class="shell">
-    <!-- ============ PRZEGLĄD ============ -->
-    <section class="tab-panel active" id="panel-przeglad" role="tabpanel" aria-label="Przegląd">
+    <!-- ============ OVERVIEW ============ -->
+    <section class="tab-panel active" id="panel-przeglad" role="tabpanel" aria-label="Overview">
       <div class="hero">
         <div class="hero-glow" aria-hidden="true"></div>
         <div class="hero-top reveal">
-          <span class="hero-label">Saldo konta</span>
-          <button type="button" class="chip-btn" data-action="edit-balance" title="Zmień saldo startowe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.12 2.12 0 0 0-3-3L5 17v3Z"/><path d="M13.5 6.5l3 3"/></svg>Saldo startowe</button>
+          <span class="hero-label">Account balance</span>
+          <button type="button" class="chip-btn" data-action="edit-balance" title="Change starting balance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.12 2.12 0 0 0-3-3L5 17v3Z"/><path d="M13.5 6.5l3 3"/></svg>Starting balance</button>
         </div>
         <div class="balance-value reveal" id="balanceValue" style="animation-delay:.06s">0,00 zł</div>
         <div class="balance-meta reveal" id="balanceMeta" style="animation-delay:.12s"></div>
       </div>
 
-      <div class="filters glass reveal" style="animation-delay:.16s" role="group" aria-label="Filtr okresu">
-        <span class="filters-label">Okres</span>
+      <div class="filters glass reveal" style="animation-delay:.16s" role="group" aria-label="Period filter">
+        <span class="filters-label">Period</span>
         <div class="segmented" id="periodSeg">
-          <button type="button" data-period="dzien">Dzień</button>
-          <button type="button" data-period="tydzien">Tydzień</button>
-          <button type="button" data-period="miesiac">Miesiąc</button>
-          <button type="button" data-period="rok">Rok</button>
-          <button type="button" data-period="calosc">Całość</button>
+          <button type="button" data-period="dzien">Day</button>
+          <button type="button" data-period="tydzien">Week</button>
+          <button type="button" data-period="miesiac">Month</button>
+          <button type="button" data-period="rok">Year</button>
+          <button type="button" data-period="calosc">All</button>
         </div>
         <span class="filters-range" id="periodRange"></span>
       </div>
 
       <div class="summary-grid reveal" style="animation-delay:.2s">
         <article class="card glass stat exp">
-          <div class="stat-head"><span class="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M9 7h8v8"/></svg></span><span class="stat-label">Suma wydatków</span></div>
+          <div class="stat-head"><span class="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M9 7h8v8"/></svg></span><span class="stat-label">Total expenses</span></div>
           <div class="stat-value" id="sumExpense">0,00 zł</div>
           <div class="stat-sub" id="sumExpenseSub">—</div>
         </article>
         <article class="card glass stat inc">
-          <div class="stat-head"><span class="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 7 7 17"/><path d="M15 17H7V9"/></svg></span><span class="stat-label">Suma dochodów</span></div>
+          <div class="stat-head"><span class="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 7 7 17"/><path d="M15 17H7V9"/></svg></span><span class="stat-label">Total income</span></div>
           <div class="stat-value" id="sumIncome">0,00 zł</div>
           <div class="stat-sub" id="sumIncomeSub">—</div>
         </article>
         <article class="card glass stat left">
-          <div class="stat-head"><span class="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3l9 9-9 9-9-9z"/></svg></span><span class="stat-label">Ile zostało</span></div>
+          <div class="stat-head"><span class="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3l9 9-9 9-9-9z"/></svg></span><span class="stat-label">Left over</span></div>
           <div class="stat-value" id="sumLeft">0,00 zł</div>
           <div class="stat-sub" id="sumLeftSub">—</div>
         </article>
@@ -87,11 +87,11 @@
         <article class="card glass chart-card span2">
           <header class="chart-head">
             <div>
-              <h3>Saldo w czasie</h3>
+              <h3>Balance over time</h3>
               <p class="chart-sub" id="balanceChartSub">—</p>
             </div>
             <div class="chart-kpi">
-              <span class="chart-kpi-label">Na koniec okresu</span>
+              <span class="chart-kpi-label">At end of period</span>
               <span class="chart-kpi-value" id="balanceChartKpi">0,00 zł</span>
             </div>
           </header>
@@ -101,7 +101,7 @@
         <article class="card glass chart-card">
           <header class="chart-head">
             <div>
-              <h3>Wydatki wg kategorii</h3>
+              <h3>Expenses by category</h3>
               <p class="chart-sub" id="donutSub">—</p>
             </div>
           </header>
@@ -110,7 +110,7 @@
               <div id="donutChart"></div>
               <div class="donut-center">
                 <span class="donut-total" id="donutTotal">0 zł</span>
-                <span class="donut-caption">Wydatki</span>
+                <span class="donut-caption">Expenses</span>
               </div>
             </div>
             <ul class="legend" id="donutLegend"></ul>
@@ -120,11 +120,11 @@
         <article class="card glass chart-card">
           <header class="chart-head">
             <div>
-              <h3>Wydatki w bieżącym tygodniu</h3>
+              <h3>Expenses this week</h3>
               <p class="chart-sub" id="weekSub">—</p>
             </div>
             <div class="chart-kpi">
-              <span class="chart-kpi-label">Razem</span>
+              <span class="chart-kpi-label">Total</span>
               <span class="chart-kpi-value" id="weekTotal">0 zł</span>
             </div>
           </header>
@@ -133,38 +133,38 @@
       </div>
     </section>
 
-    <!-- ============ WYDATKI ============ -->
-    <section class="tab-panel" id="panel-wydatki" role="tabpanel" aria-label="Wydatki">
+    <!-- ============ EXPENSES ============ -->
+    <section class="tab-panel" id="panel-wydatki" role="tabpanel" aria-label="Expenses">
       <div class="panel-head">
         <div>
-          <h2 class="panel-title">Wydatki</h2>
+          <h2 class="panel-title">Expenses</h2>
           <p class="panel-sub" id="expensesSub">—</p>
         </div>
-        <button type="button" class="btn primary" data-action="add" data-kind="expense">+ Nowy wydatek</button>
+        <button type="button" class="btn primary" data-action="add" data-kind="expense">+ New expense</button>
       </div>
       <div class="card glass table-card" id="expensesCard"></div>
     </section>
 
-    <!-- ============ DOCHODY ============ -->
-    <section class="tab-panel" id="panel-dochody" role="tabpanel" aria-label="Dochody">
+    <!-- ============ INCOME ============ -->
+    <section class="tab-panel" id="panel-dochody" role="tabpanel" aria-label="Income">
       <div class="panel-head">
         <div>
-          <h2 class="panel-title">Dochody</h2>
+          <h2 class="panel-title">Income</h2>
           <p class="panel-sub" id="incomesSub">—</p>
         </div>
-        <button type="button" class="btn primary" data-action="add" data-kind="income">+ Nowy dochód</button>
+        <button type="button" class="btn primary" data-action="add" data-kind="income">+ New income</button>
       </div>
       <div class="income-grid">
         <div class="card glass table-card" id="incomesCard"></div>
-        <section class="pocket-panel" aria-label="Kieszonkowe">
+        <section class="pocket-panel" aria-label="Pocket money">
           <div class="pocket-head">
             <div>
-              <h3 class="pocket-title">Kieszonkowe</h3>
+              <h3 class="pocket-title">Pocket money</h3>
               <p class="pocket-sub" id="pocketSub">—</p>
             </div>
             <div class="pocket-actions">
-              <button type="button" class="btn ghost" data-action="pocket-settings">Ustawienia</button>
-              <button type="button" class="btn primary" id="pocketClaim" data-action="pocket-claim">Odbierz 50,00 zł</button>
+              <button type="button" class="btn ghost" data-action="pocket-settings">Settings</button>
+              <button type="button" class="btn primary" id="pocketClaim" data-action="pocket-claim">Claim 50,00 zł</button>
             </div>
           </div>
           <div class="card glass table-card" id="pocketCard"></div>
@@ -173,16 +173,38 @@
     </section>
 
     <!-- ============ UPCOMING ============ -->
-    <section class="tab-panel" id="panel-upcoming" role="tabpanel" aria-label="Upcoming expenses">
+    <section class="tab-panel" id="panel-upcoming" role="tabpanel" aria-label="Upcoming">
       <div class="panel-head">
         <div>
-          <h2 class="panel-title">Upcoming Expenses</h2>
+          <h2 class="panel-title">Upcoming</h2>
           <p class="panel-sub" id="upcomingSub">—</p>
         </div>
-        <button type="button" class="btn primary" data-action="add" data-kind="upcoming">+ Nowy upcoming</button>
+        <div class="pocket-actions upcoming-head-actions">
+          <button type="button" class="btn ghost" data-action="add" data-kind="upcoming" data-sub="expense">+ New expense</button>
+          <button type="button" class="btn primary" data-action="add" data-kind="upcoming" data-sub="income">+ New income</button>
+        </div>
       </div>
-      <div class="card glass table-card" id="upcomingCard"></div>
-      <p class="hint">Zaznacz <b>Paid</b>, aby od razu pomniejszyć saldo konta o tę kwotę. Odznaczenie zwraca kwotę do salda.</p>
+      <div class="income-grid">
+        <section class="pocket-panel" aria-label="Upcoming expenses">
+          <div class="pocket-head">
+            <div>
+              <h3 class="pocket-title">Upcoming expenses</h3>
+              <p class="pocket-sub" id="upcomingExpSub">—</p>
+            </div>
+          </div>
+          <div class="card glass table-card" id="upcomingExpCard"></div>
+        </section>
+        <section class="pocket-panel" aria-label="Upcoming income">
+          <div class="pocket-head">
+            <div>
+              <h3 class="pocket-title">Upcoming income</h3>
+              <p class="pocket-sub" id="upcomingIncSub">—</p>
+            </div>
+          </div>
+          <div class="card glass table-card" id="upcomingIncCard"></div>
+        </section>
+      </div>
+      <p class="hint">Tick <b>Paid</b> to subtract an upcoming expense from your balance right away, or <b>Received</b> to add an upcoming income. Untick to undo it.</p>
     </section>
   </main>
 
@@ -190,24 +212,24 @@
   <dialog class="sheet" id="modal" aria-labelledby="modalTitle">
     <form id="modalForm" novalidate autocomplete="off">
       <header class="modal-head">
-        <h2 id="modalTitle">Nowy wydatek</h2>
-        <button type="button" class="icon-act" data-action="close" aria-label="Zamknij" title="Zamknij">✕</button>
+        <h2 id="modalTitle">New expense</h2>
+        <button type="button" class="icon-act" data-action="close" aria-label="Close" title="Close">✕</button>
       </header>
       <div class="modal-body" id="modalBody"></div>
       <p class="form-error" id="formError" role="alert"></p>
       <footer class="modal-foot">
-        <button type="button" class="btn ghost" data-action="close">Anuluj</button>
-        <button type="submit" class="btn primary" id="modalSubmit">Dodaj</button>
+        <button type="button" class="btn ghost" data-action="close">Cancel</button>
+        <button type="submit" class="btn primary" id="modalSubmit">Add</button>
       </footer>
     </form>
   </dialog>
 
-  <!-- ============ OKNO CHMURY ============ -->
+  <!-- ============ CLOUD DIALOG ============ -->
   <dialog class="sheet" id="cloudModal" aria-labelledby="cloudTitle">
     <form id="cloudForm" novalidate autocomplete="off">
       <header class="modal-head">
-        <h2 id="cloudTitle">Chmura</h2>
-        <button type="button" class="icon-act" data-cloud="close" aria-label="Zamknij" title="Zamknij">✕</button>
+        <h2 id="cloudTitle">Cloud</h2>
+        <button type="button" class="icon-act" data-cloud="close" aria-label="Close" title="Close">✕</button>
       </header>
       <div class="modal-body" id="cloudBody"></div>
       <p class="form-error" id="cloudError" role="alert"></p>
@@ -217,7 +239,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <noscript><p class="noscript">Money Tracker potrzebuje włączonego JavaScriptu, aby działać.</p></noscript>
+  <noscript><p class="noscript">Money Tracker needs JavaScript turned on to work.</p></noscript>
   <script src="cloud.js"></script>
   <script src="app.js"></script>
 </body>

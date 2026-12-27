@@ -110,9 +110,9 @@ window.MTCloud = (() => {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return '—';
     const n = new Date();
-    const time = new Intl.DateTimeFormat('pl-PL', { hour: '2-digit', minute: '2-digit' }).format(d);
-    if (d.toDateString() === n.toDateString()) return `dziś ${time}`;
-    return new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(d);
+    const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(d);
+    if (d.toDateString() === n.toDateString()) return `today ${time}`;
+    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(d);
   }
 
   /* ---------- Wskaźnik w nagłówku ---------- */
@@ -124,20 +124,20 @@ window.MTCloud = (() => {
     if (t) t.textContent = text;
     chip.title = title || '';
     const st = $id('cloudStatusText');
-    if (st && connected()) st.textContent = lastError || (busyPromise || meta.dirty ? 'Synchronizuję…' : 'Wszystko zapisane');
+    if (st && connected()) st.textContent = lastError || (busyPromise || meta.dirty ? 'Syncing…' : 'All saved');
     const rs = $id('cloudRowSync');
     if (rs && meta.lastSyncAt) rs.textContent = fmtWhen(meta.lastSyncAt);
   }
 
   function applyIdleStatus() {
     if (!connected()) {
-      setStatus('local', 'Zapis lokalny', 'Dane zapisują się w tej przeglądarce. Kliknij, aby włączyć chmurę.');
+      setStatus('local', 'Local storage', 'Data is saved in this browser. Click to turn on cloud sync.');
     } else if (lastError && !busyPromise) {
-      setStatus('error', 'Chmura: błąd', lastError + ' Kliknij, aby spróbować ponownie.');
+      setStatus('error', 'Cloud: error', lastError + ' Click to try again.');
     } else if (busyPromise || meta.dirty) {
-      setStatus('syncing', 'Synchronizuję…', 'Dane są wysyłane do chmury.');
+      setStatus('syncing', 'Syncing…', 'Data is being sent to the cloud.');
     } else {
-      setStatus('ok', 'Chmura ✓', 'Dane zapisane w chmurze' + (meta.lastSyncAt ? ' · ' + fmtWhen(meta.lastSyncAt) : '') + '. Kliknij, aby zarządzać.');
+      setStatus('ok', 'Cloud ✓', 'Data saved in the cloud' + (meta.lastSyncAt ? ' · ' + fmtWhen(meta.lastSyncAt) : '') + '. Click to manage.');
     }
   }
 
@@ -154,13 +154,13 @@ window.MTCloud = (() => {
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
     } catch (e) {
-      throw httpErr('Brak połączenia z chmurą. Sprawdź internet i spróbuj ponownie.', 0);
+      throw httpErr('No connection to the cloud. Check your internet and try again.', 0);
     }
     const text = await res.text();
     let data = null;
     if (text) { try { data = JSON.parse(text); } catch (e) { data = null; } }
     if (!res.ok) {
-      const msg = (data && (data.msg || data.message || data.error_description || data.error)) || ('Błąd chmury (' + res.status + ')');
+      const msg = (data && (data.msg || data.message || data.error_description || data.error)) || ('Cloud error (' + res.status + ')');
       throw httpErr(String(msg), res.status);
     }
     return data;
@@ -207,15 +207,15 @@ window.MTCloud = (() => {
   }
 
   async function ensureToken() {
-    if (!meta.access_token) throw httpErr('Brak sesji chmury.', 401);
+    if (!meta.access_token) throw httpErr('No cloud session.', 401);
     const now = Math.floor(Date.now() / 1000);
     if (meta.expires_at && meta.expires_at - 90 > now) return;
-    if (!meta.refresh_token) throw httpErr('Sesja wygasła. Połącz ponownie frazą.', 401);
+    if (!meta.refresh_token) throw httpErr('Session expired. Connect again with your phrase.', 401);
     let s;
     try {
       s = await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: meta.refresh_token } });
     } catch (e) {
-      if (e.status === 400 || e.status === 401) throw httpErr('Sesja wygasła. Połącz ponownie frazą.', 401);
+      if (e.status === 400 || e.status === 401) throw httpErr('Session expired. Connect again with your phrase.', 401);
       throw e;
     }
     meta = { ...meta, ...sessionFields(s) };
@@ -241,15 +241,15 @@ window.MTCloud = (() => {
           if (!rows.length) await pushVault();
           else if (rows[0].updated_at !== meta.lastSyncAt) {
             if (meta.dirty) await pushVault();
-            else { applyCloud(rows[0]); if (opts.notify) say('Zaktualizowano dane z chmury'); }
+            else { applyCloud(rows[0]); if (opts.notify) say('Data updated from the cloud'); }
           }
         }
         lastError = '';
       } catch (e) {
-        lastError = (e && e.message) || 'Nie udało się połączyć z chmurą.';
+        lastError = (e && e.message) || 'Could not connect to the cloud.';
         if (e && e.status === 401 && connected()) {
           dropSession();
-          say('Sesja chmury wygasła. Połącz ponownie frazą.');
+          say('Cloud session expired. Connect again with your phrase.');
         } else if (opts.notify) {
           say(lastError);
         }
@@ -287,19 +287,19 @@ window.MTCloud = (() => {
       const rows = await getVault();
       if (!rows.length) {
         await pushVault();
-        say('Dane zapisane w chmurze');
+        say('Data saved in the cloud');
       } else if (!sameAccount) {
         applyCloud(rows[0]);
-        say('Pobrano dane z chmury');
+        say('Data loaded from the cloud');
       } else if (meta.dirty) {
         await pushVault();
-        say('Zsynchronizowano z chmurą');
+        say('Synced with the cloud');
       } else if (rows[0].updated_at !== meta.lastSyncAt) {
         applyCloud(rows[0]);
-        say('Zaktualizowano dane z chmury');
+        say('Data updated from the cloud');
       }
     } catch (e) {
-      lastError = (e && e.message) || 'Nie udało się pobrać danych z chmury.';
+      lastError = (e && e.message) || 'Could not load data from the cloud.';
       throw e;
     } finally {
       busyPromise = null;
@@ -318,13 +318,13 @@ window.MTCloud = (() => {
     if (inp) inp.classList.remove('invalid');
     const norm = normPhrase(phrase);
     if (norm.split(' ').length < 2 || norm.length < 10) {
-      errEl.textContent = 'Wpisz co najmniej 2 słowa (razem min. 10 znaków).';
+      errEl.textContent = 'Enter at least 2 words (at least 10 characters in total).';
       errEl.classList.add('show');
       if (inp) { inp.classList.add('invalid'); inp.focus(); }
       return;
     }
     connecting = true;
-    if (btn) { btn.disabled = true; btn.textContent = 'Łączę…'; }
+    if (btn) { btn.disabled = true; btn.textContent = 'Connecting…'; }
     try {
       const { email, password } = derive(phrase);
       let session = null;
@@ -338,38 +338,38 @@ window.MTCloud = (() => {
           su = await call('/auth/v1/signup', { method: 'POST', body: { email, password } });
         } catch (e2) {
           if (e2.status === 429 || /rate limit|confirm/i.test(e2.message || '')) {
-            throw httpErr('Nowe konto wymaga potwierdzenia e-maila. Wyłącz „Confirm email” w Supabase (Authentication → Sign In / Providers → Email), zapisz i spróbuj ponownie.', 400);
+            throw httpErr('A new account needs email confirmation. Turn off "Confirm email" in Supabase (Authentication → Sign In / Providers → Email), save, and try again.', 400);
           }
           throw e2;
         }
         if (su && su.access_token) {
           session = su;
         } else if (su && Array.isArray(su.identities) && su.identities.length === 0) {
-          throw httpErr('Ta fraza nie pasuje do żadnego konta. Sprawdź pisownię i spróbuj ponownie.', 400);
+          throw httpErr('This phrase does not match any account. Check the spelling and try again.', 400);
         } else {
-          throw httpErr('Nowe konto wymaga potwierdzenia e-maila. Wyłącz „Confirm email” w Supabase (Authentication → Sign In / Providers → Email) i spróbuj ponownie.', 400);
+          throw httpErr('A new account needs email confirmation. Turn off "Confirm email" in Supabase (Authentication → Sign In / Providers → Email) and try again.', 400);
         }
       }
       await startWithSession(sessionFields(session), email);
       closeCloud();
     } catch (e) {
-      errEl.textContent = (e && e.message) || 'Nie udało się połączyć z chmurą.';
+      errEl.textContent = (e && e.message) || 'Could not connect to the cloud.';
       errEl.classList.add('show');
       if (inp) inp.classList.add('invalid');
     } finally {
       connecting = false;
-      if (btn) { btn.disabled = false; btn.textContent = 'Połącz'; }
+      if (btn) { btn.disabled = false; btn.textContent = 'Connect'; }
     }
   }
 
   /* ---------- Ręczna synchronizacja i wylogowanie ---------- */
   async function runManualSync() {
     const b = document.querySelector('[data-cloud="sync"]');
-    if (b) { b.disabled = true; b.textContent = 'Synchronizuję…'; }
+    if (b) { b.disabled = true; b.textContent = 'Syncing…'; }
     lastError = '';
     await syncNow({ pull: true, forcePush: !!meta.dirty });
     renderModal();
-    say(lastError || 'Zsynchronizowano z chmurą');
+    say(lastError || 'Synced with the cloud');
   }
 
   async function doLogout() {
@@ -384,7 +384,7 @@ window.MTCloud = (() => {
     saveMeta();
     closeCloud();
     applyIdleStatus();
-    say('Wylogowano z chmury. Dane zostają w tej przeglądarce.');
+    say('Signed out of the cloud. Data stays in this browser.');
     if (token) call('/auth/v1/logout', { method: 'POST', token }).catch(() => {});
   }
 
@@ -399,25 +399,25 @@ window.MTCloud = (() => {
     const err = $id('cloudError');
     if (err) { err.textContent = ''; err.classList.remove('show'); }
     if (connected()) {
-      $id('cloudTitle').textContent = 'Chmura';
+      $id('cloudTitle').textContent = 'Cloud';
       body.innerHTML = `
-        <p class="field-hint cloud-lead">Dane są w chmurze. Każda zmiana zapisuje się tutaj i na innych urządzeniach połączonych tą samą frazą.</p>
+        <p class="field-hint cloud-lead">Your data is in the cloud. Every change is saved here and on other devices connected with the same phrase.</p>
         <div class="cloud-facts">
-          <div><span>Konto</span><b>${esc(String(meta.email).split('@')[0].slice(0, 8))}…</b></div>
-          <div><span>Ostatnia synchronizacja</span><b id="cloudRowSync">${esc(fmtWhen(meta.lastSyncAt))}</b></div>
-          <div><span>Status</span><b id="cloudStatusText">${esc(lastError || (busyPromise || meta.dirty ? 'Synchronizuję…' : 'Wszystko zapisane'))}</b></div>
+          <div><span>Account</span><b>${esc(String(meta.email).split('@')[0].slice(0, 8))}…</b></div>
+          <div><span>Last sync</span><b id="cloudRowSync">${esc(fmtWhen(meta.lastSyncAt))}</b></div>
+          <div><span>Status</span><b id="cloudStatusText">${esc(lastError || (busyPromise || meta.dirty ? 'Syncing…' : 'All saved'))}</b></div>
         </div>
-        <p class="field-hint">Wylogowanie nie usuwa danych — zostają w tej przeglądarce i w chmurze.</p>`;
-      foot.innerHTML = '<button type="button" class="btn ghost" data-cloud="logout">Wyloguj</button><button type="button" class="btn primary" data-cloud="sync">Synchronizuj teraz</button>';
+        <p class="field-hint">Signing out does not delete data — it stays in this browser and in the cloud.</p>`;
+      foot.innerHTML = '<button type="button" class="btn ghost" data-cloud="logout">Sign out</button><button type="button" class="btn primary" data-cloud="sync">Sync now</button>';
     } else {
-      $id('cloudTitle').textContent = 'Chmura i logowanie frazą';
+      $id('cloudTitle').textContent = 'Cloud sign-in with a phrase';
       body.innerHTML = `
-        <p class="field-hint cloud-lead">Wpisz swoją frazę, aby zapisywać dane w chmurze i mieć do nich dostęp na telefonie i komputerze.</p>
-        <div class="field"><label for="cloudPhrase">Fraza logowania</label>
-          <div class="phrase-wrap"><input id="cloudPhrase" name="phrase" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="np. zielony tygrys czyta książkę"><button type="button" class="icon-act" data-cloud="peek" aria-label="Pokaż frazę" title="Pokaż frazę">${EYE}</button></div>
+        <p class="field-hint cloud-lead">Enter your phrase to save data in the cloud and open it on your phone and computer.</p>
+        <div class="field"><label for="cloudPhrase">Sign-in phrase</label>
+          <div class="phrase-wrap"><input id="cloudPhrase" name="phrase" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. green tiger reads a book"><button type="button" class="icon-act" data-cloud="peek" aria-label="Show phrase" title="Show phrase">${EYE}</button></div>
         </div>
-        <p class="field-hint">Fraza to kilka słów, które łatwo zapamiętasz. Z niej powstaje klucz Twojego konta — nie zapisujemy jej nigdzie. Ta sama fraza na innym urządzeniu otwiera te same dane.</p>`;
-      foot.innerHTML = '<button type="button" class="btn ghost" data-cloud="close">Anuluj</button><button type="submit" class="btn primary" id="cloudSubmit">Połącz</button>';
+        <p class="field-hint">A phrase is a few words that are easy to remember. It becomes the key to your account — we never save it anywhere. The same phrase on another device opens the same data.</p>`;
+      foot.innerHTML = '<button type="button" class="btn ghost" data-cloud="close">Cancel</button><button type="submit" class="btn primary" id="cloudSubmit">Connect</button>';
     }
   }
 
@@ -454,8 +454,8 @@ window.MTCloud = (() => {
         const show = inp.type === 'password';
         inp.type = show ? 'text' : 'password';
         b.classList.toggle('on', show);
-        b.setAttribute('aria-label', show ? 'Ukryj frazę' : 'Pokaż frazę');
-        b.title = show ? 'Ukryj frazę' : 'Pokaż frazę';
+        b.setAttribute('aria-label', show ? 'Hide phrase' : 'Show phrase');
+        b.title = show ? 'Hide phrase' : 'Show phrase';
         inp.focus();
       } else if (a === 'sync') runManualSync();
       else if (a === 'logout') doLogout();

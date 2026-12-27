@@ -7,7 +7,7 @@
 
   // paleta monochromatyczna (odcienie szarości) — kolejno dla kategorii
   const CATS = [
-    { id: 'clothes', label: 'clothes', color: '#fafafa', icon: 'clothes' },
+    { id: 'clothes', label: 'Clothes', color: '#fafafa', icon: 'clothes' },
     { id: 'Shopping', label: 'Shopping', color: '#d4d4d8', icon: 'bag' },
     { id: 'Housing', label: 'Housing', color: '#a1a1aa', icon: 'home' },
     { id: 'Transportation', label: 'Transportation', color: '#8a8a93', icon: 'car' },
@@ -17,19 +17,19 @@
   const CAT_MAP = Object.fromEntries(CATS.map(c => [c.id, c]));
 
   const SOURCES = [
-    { id: 'Wynagrodzenie', icon: 'briefcase' },
-    { id: 'Freelance', icon: 'laptop' },
-    { id: 'Inwestycje', icon: 'trend' },
-    { id: 'Prezent', icon: 'gift' },
-    { id: 'Zwrot', icon: 'undo' },
-    { id: 'Inne', icon: 'dots' },
+    { id: 'Wynagrodzenie', label: 'Salary', icon: 'briefcase' },
+    { id: 'Freelance', label: 'Freelance', icon: 'laptop' },
+    { id: 'Inwestycje', label: 'Investments', icon: 'trend' },
+    { id: 'Prezent', label: 'Gift', icon: 'gift' },
+    { id: 'Zwrot', label: 'Refund', icon: 'undo' },
+    { id: 'Inne', label: 'Other', icon: 'dots' },
   ];
   const SOURCE_MAP = Object.fromEntries(SOURCES.map(s => [s.id, s]));
 
   const ARR = { expense: 'expenses', income: 'incomes', upcoming: 'upcoming', pocket: 'pocket' };
 
-  const MONTHS_SHORT = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
-  const MONTHS_FULL = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+  const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const MONTHS_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
   /* ---------- Ikony liniowe (monochromatyczne) ---------- */
   const ico = (inner, sw = 1.7) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
@@ -76,16 +76,13 @@
   const fmtDate = ymd => { const d = fromYMD(ymd); return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear()}`; };
   const fmtDayMonth = d => `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
 
-  function plural(n, one, few, many) {
-    if (n === 1) return `1 ${one}`;
-    const d = n % 10, h = n % 100;
-    if (d >= 2 && d <= 4 && !(h >= 12 && h <= 14)) return `${n} ${few}`;
-    return `${n} ${many}`;
+  function plural(n, one, many) {
+    return `${n} ${n === 1 ? one : many}`;
   }
 
   function rangeLabel(r) {
     const s = toYMD(r.start), e = toYMD(r.end);
-    if (s === e) return new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' }).format(r.start);
+    if (s === e) return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(r.start);
     if (r.start.getFullYear() === r.end.getFullYear()) return `${fmtDayMonth(r.start)} – ${fmtDayMonth(r.end)} ${r.end.getFullYear()}`;
     return `${fmtDayMonth(r.start)} ${r.start.getFullYear()} – ${fmtDayMonth(r.end)} ${r.end.getFullYear()}`;
   }
@@ -111,7 +108,7 @@
     const it = normalizeItem(x);
     return {
       ...it,
-      name: String(x.name || 'Kieszonkowe'),
+      name: String(x.name || 'Pocket money'),
       slot,
       auto: !!x.auto,
     };
@@ -135,7 +132,9 @@
       })),
       upcoming: (Array.isArray(o.upcoming) ? o.upcoming : []).map(x => ({
         ...normalizeItem(x),
+        kind: x.kind === 'income' ? 'income' : 'expense',
         category: CAT_MAP[x.category] ? x.category : 'Others',
+        source: SOURCE_MAP[x.source] ? x.source : 'Inne',
         type: x.type === 'Fixed' ? 'Fixed' : 'Flexible',
         paid: !!x.paid,
       })),
@@ -163,7 +162,7 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
-      toast('Nie udało się zapisać danych w przeglądarce');
+      toast('Could not save data in this browser');
     }
     if (cloudApi) cloudApi.onLocalChange();
   }
@@ -210,7 +209,7 @@
       ...state.expenses.map(x => ({ date: x.date, amount: x.amount, kind: 'exp' })),
       ...state.incomes.map(x => ({ date: x.date, amount: x.amount, kind: 'inc' })),
       ...state.pocket.map(x => ({ date: x.date, amount: x.amount, kind: 'inc' })),
-      ...state.upcoming.filter(x => x.paid).map(x => ({ date: x.date, amount: x.amount, kind: 'up' })),
+      ...state.upcoming.filter(x => x.paid).map(x => ({ date: x.date, amount: x.amount, kind: x.kind === 'income' ? 'inc' : 'exp' })),
     ];
   }
 
@@ -245,8 +244,9 @@
   function balanceParts() {
     const inc = sum(state.incomes.map(x => x.amount)) + sum(state.pocket.map(x => x.amount));
     const exp = sum(state.expenses.map(x => x.amount));
-    const up = sum(state.upcoming.filter(x => x.paid).map(x => x.amount));
-    return { inc, exp, up, balance: state.startingBalance + inc - exp - up };
+    const upExp = sum(state.upcoming.filter(x => x.paid && x.kind !== 'income').map(x => x.amount));
+    const upInc = sum(state.upcoming.filter(x => x.paid && x.kind === 'income').map(x => x.amount));
+    return { inc, exp, upExp, upInc, balance: state.startingBalance + inc + upInc - exp - upExp };
   }
 
   function metaChip(tone, label, value) {
@@ -258,9 +258,9 @@
     const plus = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(v));
     $('#balanceMeta').innerHTML = [
       metaChip('#8a8a93', 'Start', fmt(state.startingBalance)),
-      metaChip('#ffffff', 'Dochody', plus(p.inc)),
-      metaChip('#a1a1aa', 'Wydatki', '−' + fmt(p.exp)),
-      metaChip('#d4d4d8', 'Opłacone upcoming', '−' + fmt(p.up)),
+      metaChip('#ffffff', 'Income', plus(p.inc)),
+      metaChip('#a1a1aa', 'Expenses', '−' + fmt(p.exp)),
+      metaChip('#d4d4d8', 'Upcoming', plus(p.upInc - p.upExp)),
     ].join('');
   }
 
@@ -297,7 +297,7 @@
     if (undoFn) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = 'Cofnij';
+      btn.textContent = 'Undo';
       btn.addEventListener('click', () => { hideToast(); undoFn(); }, { once: true });
       box.appendChild(btn);
     }
@@ -323,14 +323,14 @@
     setMoney('sumInc', $('#sumIncome'), incT);
     setMoney('sumLeft', $('#sumLeft'), left, { duration: 800 });
     $('#sumLeft').classList.toggle('negative', left < 0);
-    $('#sumExpenseSub').textContent = exps.length ? plural(exps.length, 'transakcja', 'transakcje', 'transakcji') + ' w wybranym okresie' : 'Brak transakcji w tym okresie';
-    $('#sumIncomeSub').textContent = incs.length ? plural(incs.length, 'transakcja', 'transakcje', 'transakcji') + ' w wybranym okresie' : 'Brak transakcji w tym okresie';
-    let sub = 'Brak dochodów w tym okresie';
+    $('#sumExpenseSub').textContent = exps.length ? plural(exps.length, 'transaction', 'transactions') + ' in the selected period' : 'No transactions in this period';
+    $('#sumIncomeSub').textContent = incs.length ? plural(incs.length, 'transaction', 'transactions') + ' in the selected period' : 'No transactions in this period';
+    let sub = 'No income in this period';
     if (incT > 0) {
       const pct = Math.round((left / incT) * 100);
-      sub = left >= 0 ? `Zostaje ${pct}% dochodów` : `Wydatki przekraczają dochody o ${fmt(Math.abs(left))}`;
+      sub = left >= 0 ? `${pct}% of income left` : `Expenses exceed income by ${fmt(Math.abs(left))}`;
     } else if (expT > 0) {
-      sub = 'Wydatki bez dochodów w tym okresie';
+      sub = 'Expenses with no income in this period';
     }
     $('#sumLeftSub').textContent = sub;
   }
@@ -344,12 +344,12 @@
       .sort((a, b) => b.value - a.value);
     const R = 58, C = 2 * Math.PI * R;
     setMoney('donutTotal', $('#donutTotal'), total, { duration: 750 });
-    $('#donutSub').textContent = exps.length ? `Udział kategorii · ${rangeLabel(r)}` : 'Brak wydatków w tym okresie';
+    $('#donutSub').textContent = exps.length ? `Share by category · ${rangeLabel(r)}` : 'No expenses in this period';
     const wrap = $('#donutChart');
     const legend = $('#donutLegend');
     if (!total) {
-      wrap.innerHTML = `<svg viewBox="0 0 160 160" role="img" aria-label="Brak wydatków"><circle class="donut-track" cx="80" cy="80" r="${R}" stroke-width="18"/></svg>`;
-      legend.innerHTML = '<li class="legend-empty">Dodaj wydatek, aby zobaczyć podział na kategorie.</li>';
+      wrap.innerHTML = `<svg viewBox="0 0 160 160" role="img" aria-label="No expenses"><circle class="donut-track" cx="80" cy="80" r="${R}" stroke-width="18"/></svg>`;
+      legend.innerHTML = '<li class="legend-empty">Add an expense to see the breakdown by category.</li>';
       return;
     }
     const gap = byCat.length > 1 ? 14 : 0;
@@ -361,7 +361,7 @@
       offset += frac * C;
       return `<circle class="donut-seg" cx="80" cy="80" r="${R}" stroke="${c.color}" stroke-width="18" stroke-dasharray="0.01 ${C.toFixed(2)}" data-dash="${len.toFixed(2)} ${(C - len).toFixed(2)}" data-off="${off.toFixed(2)}"><title>${esc(c.label)}: ${fmt(c.value)}</title></circle>`;
     }).join('');
-    wrap.innerHTML = `<svg viewBox="0 0 160 160" role="img" aria-label="Wydatki według kategorii"><circle class="donut-track" cx="80" cy="80" r="${R}" stroke-width="18"/>${segs}</svg>`;
+    wrap.innerHTML = `<svg viewBox="0 0 160 160" role="img" aria-label="Expenses by category"><circle class="donut-track" cx="80" cy="80" r="${R}" stroke-width="18"/>${segs}</svg>`;
     legend.innerHTML = byCat.map((c, i) => `<li style="animation-delay:${60 + i * 50}ms"><span class="dot" style="--c:${c.color}"></span><span class="l-name">${esc(c.label)}</span><span class="l-val">${fmt(c.value)}</span><span class="l-pct">${Math.round((c.value / total) * 100)}%</span></li>`).join('');
     const segEls = $$('.donut-seg', wrap);
     afterInsert(() => segEls.forEach(el => {
@@ -397,7 +397,7 @@
     if (ui.period === 'dzien') {
       start = addDays(now, -6);
       end = new Date(now);
-      sub = 'Ostatnie 7 dni · stan na dziś';
+      sub = 'Last 7 days · balance as of today';
     }
     if (end > now) end = new Date(now);
     if (start > end) start = new Date(end);
@@ -427,7 +427,7 @@
     $('#balanceChartSub').textContent = sub;
     const lastVal = raw[raw.length - 1].value;
     setMoney('balChartKpi', $('#balanceChartKpi'), lastVal, { duration: 900 });
-    if (!raw.length) { body.innerHTML = '<div class="chart-empty">Brak danych w tym okresie.</div>'; return; }
+    if (!raw.length) { body.innerHTML = '<div class="chart-empty">No data in this period.</div>'; return; }
     const flat = raw.length === 1;
     if (flat) raw = [{ date: start, value: raw[0].value }, { date: end, value: raw[0].value }];
 
@@ -470,7 +470,7 @@
     plen = Math.ceil(plen * 1.12) + 20;
     const ex = pts[n - 1][0].toFixed(2), ey = pts[n - 1][1].toFixed(2);
 
-    body.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Saldo w czasie">
+    body.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Balance over time">
       <defs>
         <linearGradient id="lineStroke" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8a8a93"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#a1a1aa"/></linearGradient>
         <linearGradient id="lineFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".22"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
@@ -495,7 +495,7 @@
     const now = today();
     const dow = (now.getDay() + 6) % 7;
     const mon = addDays(now, -dow);
-    const names = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const ymdNow = toYMD(now);
     let sumMap = new Map();
     for (const x of state.expenses) sumMap.set(x.date, (sumMap.get(x.date) || 0) + x.amount);
@@ -503,7 +503,7 @@
     const max = Math.max(...totals, 1);
     const weekTotal = sum(totals);
     const sun = addDays(mon, 6);
-    $('#weekSub').textContent = `Bieżący tydzień · ${fmtDayMonth(mon)} – ${fmtDayMonth(sun)}`;
+    $('#weekSub').textContent = `This week · ${fmtDayMonth(mon)} – ${fmtDayMonth(sun)}`;
     setMoney('weekTotal', $('#weekTotal'), weekTotal, { duration: 750 });
     const wrap = $('#weekChart');
     wrap.innerHTML = totals.map((v, i) => {
@@ -538,8 +538,8 @@
   }
 
   function actBtns(kind, id) {
-    return `<button type="button" class="icon-act" data-action="edit" data-kind="${kind}" data-id="${esc(id)}" aria-label="Edytuj" title="Edytuj">${ICONS.pencil}</button>`
-      + `<button type="button" class="icon-act danger" data-action="delete" data-kind="${kind}" data-id="${esc(id)}" aria-label="Usuń" title="Usuń">${ICONS.trash}</button>`;
+    return `<button type="button" class="icon-act" data-action="edit" data-kind="${kind}" data-id="${esc(id)}" aria-label="Edit" title="Edit">${ICONS.pencil}</button>`
+      + `<button type="button" class="icon-act danger" data-action="delete" data-kind="${kind}" data-id="${esc(id)}" aria-label="Delete" title="Delete">${ICONS.trash}</button>`;
   }
 
   function typePill(type) {
@@ -578,11 +578,11 @@
     const total = sum(rows.map(x => x.amount));
     const max = Math.max(...rows.map(x => x.amount), 1);
     $('#expensesSub').textContent = rows.length
-      ? `${plural(rows.length, 'wydatek', 'wydatki', 'wydatków')} · łącznie ${fmt(total)}`
-      : 'Jeszcze nic tu nie ma';
+      ? `${plural(rows.length, 'expense', 'expenses')} · total ${fmt(total)}`
+      : 'Nothing here yet';
     const card = $('#expensesCard');
     if (!rows.length) {
-      card.innerHTML = emptyState(ICONS.receipt, 'Brak wydatków', 'Kliknij „+ Nowy wydatek”, aby dodać pierwszy wpis.');
+      card.innerHTML = emptyState(ICONS.receipt, 'No expenses yet', 'Click "+ New expense" to add your first entry.');
       return;
     }
     let idx = 0;
@@ -603,8 +603,8 @@
       }
       return html;
     }).join('');
-    card.innerHTML = `<div class="table-scroll"><table class="data-table" aria-label="Tabela wydatków">
-      <thead><tr><th scope="col">Nazwa</th><th scope="col">Kategoria</th><th scope="col">Typ</th><th scope="col">Data</th><th scope="col" class="num">Kwota</th><th scope="col" class="num"><span class="sr-only">Akcje</span></th></tr></thead>
+    card.innerHTML = `<div class="table-scroll"><table class="data-table" aria-label="Expenses table">
+      <thead><tr><th scope="col">Name</th><th scope="col">Category</th><th scope="col">Type</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col" class="num"><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>${body}</tbody>
     </table></div>`;
   }
@@ -614,11 +614,11 @@
     const total = sum(rows.map(x => x.amount));
     const max = Math.max(...rows.map(x => x.amount), 1);
     $('#incomesSub').textContent = rows.length
-      ? `${plural(rows.length, 'dochód', 'dochody', 'dochodów')} · łącznie ${fmt(total)}`
-      : 'Jeszcze nic tu nie ma';
+      ? `${plural(rows.length, 'income entry', 'income entries')} · total ${fmt(total)}`
+      : 'Nothing here yet';
     const card = $('#incomesCard');
     if (!rows.length) {
-      card.innerHTML = emptyState(ICONS.wallet, 'Brak dochodów', 'Kliknij „+ Nowy dochód”, aby dodać pierwszy wpis.');
+      card.innerHTML = emptyState(ICONS.wallet, 'No income yet', 'Click "+ New income" to add your first entry.');
       return;
     }
     let idx = 0;
@@ -630,7 +630,7 @@
         const pct = Math.max(5, Math.round((x.amount / max) * 100));
         html += `<tr data-id="${esc(x.id)}" ${rowAttrs(x.id, idx++)}>
           <td><div class="cell-name"><span class="avatar" aria-hidden="true">${ICONS[src.icon] || ICONS.dots}</span><span class="name">${esc(x.name)}</span></div></td>
-          <td><span class="badge" style="--c:#a1a1aa">${esc(src.id)}</span></td>
+          <td><span class="badge" style="--c:#a1a1aa">${esc(src.label)}</span></td>
           <td>${typePill(x.type)}</td>
           <td class="muted nowrap">${fmtDate(x.date)}</td>
           ${amountCell('+', x.amount, pct)}
@@ -639,8 +639,8 @@
       }
       return html;
     }).join('');
-    card.innerHTML = `<div class="table-scroll"><table class="data-table" aria-label="Tabela dochodów">
-      <thead><tr><th scope="col">Nazwa</th><th scope="col">Źródło</th><th scope="col">Typ</th><th scope="col">Data</th><th scope="col" class="num">Kwota</th><th scope="col" class="num"><span class="sr-only">Akcje</span></th></tr></thead>
+    card.innerHTML = `<div class="table-scroll"><table class="data-table" aria-label="Income table">
+      <thead><tr><th scope="col">Name</th><th scope="col">Source</th><th scope="col">Type</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col" class="num"><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>${body}</tbody>
     </table></div>`;
   }
@@ -698,7 +698,7 @@
     if (!state.pocketSlots.includes(slotKey)) state.pocketSlots.push(slotKey);
     const it = {
       id: 'pk-' + slotKey + (auto ? '' : '-' + uid()),
-      name: 'Kieszonkowe',
+      name: 'Pocket money',
       amount: Math.abs(num(amount)) || 50,
       date: dateYmd || toYMD(today()),
       createdAt: createdMs || Date.now(),
@@ -734,7 +734,7 @@
         changed = true;
         if (notify) {
           const total = due.length * (Math.abs(num(state.pocketCfg.amount)) || 50);
-          toast(`Kieszonkowe dodane automatycznie: +${fmt(total)}`);
+          toast(`Pocket money added automatically: +${fmt(total)}`);
         }
       }
     }
@@ -746,7 +746,7 @@
     const now = Date.now();
     const cur = nextPocketSlot(now);
     if (state.pocket.some(x => x.slot === cur.key)) {
-      toast('Kieszonkowe na ten tydzień jest już odebrane');
+      toast('Pocket money is already claimed for this week');
       return;
     }
     const amount = Math.abs(num(state.pocketCfg.amount)) || 50;
@@ -754,7 +754,7 @@
     saveState();
     renderAll();
     pulseBalance('up', amount);
-    toast(`Odebrano kieszonkowe: +${fmt(amount)}`);
+    toast(`Pocket money claimed: +${fmt(amount)}`);
   }
 
   function renderPocket() {
@@ -765,28 +765,28 @@
     // przycisk blokuje się tylko wtedy, gdy wpis na ten tydzień jest na liście
     const claimed = state.pocket.some(x => x.slot === cur.key);
     const amount = Math.abs(num(state.pocketCfg.amount)) || 50;
-    const dayFmt = new Intl.DateTimeFormat('pl-PL', { timeZone: WARSAW_TZ, weekday: 'long', day: 'numeric', month: 'long' });
-    const timeFmt = new Intl.DateTimeFormat('pl-PL', { timeZone: WARSAW_TZ, hour: '2-digit', minute: '2-digit' });
-    const nextTxt = `${dayFmt.format(cur.instant)} o ${timeFmt.format(cur.instant)}`;
+    const dayFmt = new Intl.DateTimeFormat('en-GB', { timeZone: WARSAW_TZ, weekday: 'long', day: 'numeric', month: 'long' });
+    const timeFmt = new Intl.DateTimeFormat('en-GB', { timeZone: WARSAW_TZ, hour: '2-digit', minute: '2-digit' });
+    const nextTxt = `${dayFmt.format(cur.instant)} at ${timeFmt.format(cur.instant)}`;
 
     const base = rows.length
-      ? `${plural(rows.length, 'wpis', 'wpisy', 'wpisów')} · łącznie ${fmt(total)}`
-      : 'Jeszcze nic tu nie ma';
+      ? `${plural(rows.length, 'entry', 'entries')} · total ${fmt(total)}`
+      : 'Nothing here yet';
     let plan = '';
-    if (claimed) plan = `Odebrane w tym tygodniu · następne ${nextTxt}`;
-    else if (state.pocketCfg.enabled) plan = `Automatycznie ${nextTxt}, jeśli nie odbierzesz wcześniej`;
-    else plan = 'Automat wyłączony · możesz odebrać ręcznie';
+    if (claimed) plan = `Claimed this week · next ${nextTxt}`;
+    else if (state.pocketCfg.enabled) plan = `Automatic on ${nextTxt} if you do not claim earlier`;
+    else plan = 'Auto is off · you can claim manually';
     $('#pocketSub').textContent = `${base} · ${plan}`;
 
     const btn = $('#pocketClaim');
     if (btn) {
       btn.disabled = claimed;
-      btn.textContent = claimed ? 'Odebrane w tym tygodniu' : `Odbierz ${fmt(amount)}`;
+      btn.textContent = claimed ? 'Claimed this week' : `Claim ${fmt(amount)}`;
     }
 
     const card = $('#pocketCard');
     if (!rows.length) {
-      card.innerHTML = emptyState(ICONS.wallet, 'Brak kieszonkowego', `Kliknij „Odbierz”, aby dodać wpis od razu, albo poczekaj na automat (${nextTxt}).`);
+      card.innerHTML = emptyState(ICONS.wallet, 'No pocket money yet', `Click "Claim" to add an entry right away, or wait for the automatic entry (${nextTxt}).`);
       return;
     }
     const max = Math.max(...rows.map(x => x.amount), 1);
@@ -798,60 +798,89 @@
         const pct = Math.max(5, Math.round((x.amount / max) * 100));
         html += `<tr data-id="${esc(x.id)}" ${rowAttrs(x.id, idx++)}>
           <td><div class="cell-name"><span class="avatar" aria-hidden="true">${ICONS.wallet}</span><span class="name">${esc(x.name)}</span></div></td>
-          <td><span class="badge" style="--c:#a1a1aa">${x.auto ? 'Automatycznie' : 'Ręcznie'}</span></td>
+          <td><span class="badge" style="--c:#a1a1aa">${x.auto ? 'Automatic' : 'Manual'}</span></td>
           <td class="muted nowrap">${fmtDate(x.date)}</td>
           ${amountCell('+', x.amount, pct)}
-          <td class="num"><div class="actions"><button type="button" class="icon-act danger" data-action="delete" data-kind="pocket" data-id="${esc(x.id)}" aria-label="Usuń" title="Usuń">${ICONS.trash}</button></div></td>
+          <td class="num"><div class="actions"><button type="button" class="icon-act danger" data-action="delete" data-kind="pocket" data-id="${esc(x.id)}" aria-label="Delete" title="Delete">${ICONS.trash}</button></div></td>
         </tr>`;
       }
       return html;
     }).join('');
-    card.innerHTML = `<div class="table-scroll"><table class="data-table pocket-table" aria-label="Tabela kieszonkowego">
-      <thead><tr><th scope="col">Nazwa</th><th scope="col">Sposób</th><th scope="col">Data</th><th scope="col" class="num">Kwota</th><th scope="col" class="num"><span class="sr-only">Akcje</span></th></tr></thead>
+    card.innerHTML = `<div class="table-scroll"><table class="data-table pocket-table" aria-label="Pocket money table">
+      <thead><tr><th scope="col">Name</th><th scope="col">Method</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col" class="num"><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>${body}</tbody>
     </table></div>`;
   }
 
   function renderUpcoming() {
     const todayY = toYMD(today());
-    const rows = [...state.upcoming];
-    const unpaid = rows.filter(x => !x.paid).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
-    const paid = rows.filter(x => x.paid).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
-    const overdue = unpaid.filter(x => x.date < todayY);
-    const soon = unpaid.filter(x => x.date >= todayY);
-    const paidTotal = sum(paid.map(x => x.amount));
-    const unpaidTotal = sum(unpaid.map(x => x.amount));
-    const max = Math.max(...rows.map(x => x.amount), 1);
-    $('#upcomingSub').textContent = rows.length
-      ? `${plural(rows.length, 'pozycja', 'pozycje', 'pozycji')} · do zapłaty ${fmt(unpaidTotal)} · opłacone ${fmt(paidTotal)}`
-      : 'Brak zaplanowanych płatności';
-    const card = $('#upcomingCard');
-    if (!rows.length) {
-      card.innerHTML = emptyState(ICONS.calendar, 'Brak nadchodzących płatności', 'Kliknij „+ Nowy upcoming”, aby zaplanować rachunek lub subskrypcję.');
-      return;
-    }
-    let idx = 0;
-    const rowHtml = x => {
-      const cat = CAT_MAP[x.category] || CAT_MAP.Others;
-      const pct = Math.max(5, Math.round((x.amount / max) * 100));
-      return `<tr data-id="${esc(x.id)}" ${rowAttrs(x.id, idx++, 'up-row' + (x.paid ? ' paid' : ''))}>
-        <td class="check-cell"><label class="check" title="${x.paid ? 'Odznacz, aby zwrócić kwotę do salda' : 'Zaznacz, aby od razu zmniejszyć saldo'}"><input type="checkbox" data-action="toggle-paid" data-id="${esc(x.id)}" ${x.paid ? 'checked' : ''} aria-label="Opłacone: ${esc(x.name)}"><span class="box" aria-hidden="true">${ICONS.check}</span></label></td>
-        <td><div class="cell-name"><span class="avatar" aria-hidden="true">${ICONS[cat.icon] || ICONS.dots}</span><span class="name">${esc(x.name)}</span></div></td>
-        <td><span class="badge" style="--c:${cat.color}">${cat.label}</span></td>
-        <td>${typePill(x.type)}</td>
-        <td class="muted nowrap">${fmtDate(x.date)}</td>
-        ${amountCell('−', x.amount, pct)}
-        <td class="num"><div class="actions">${actBtns('upcoming', x.id)}</div></td>
-      </tr>`;
+    const expAll = state.upcoming.filter(x => x.kind !== 'income');
+    const incAll = state.upcoming.filter(x => x.kind === 'income');
+    const expUnpaid = expAll.filter(x => !x.paid), expPaid = expAll.filter(x => x.paid);
+    const incUnpaid = incAll.filter(x => !x.paid), incPaid = incAll.filter(x => x.paid);
+    const expUnpaidTotal = sum(expUnpaid.map(x => x.amount)), expPaidTotal = sum(expPaid.map(x => x.amount));
+    const incUnpaidTotal = sum(incUnpaid.map(x => x.amount)), incPaidTotal = sum(incPaid.map(x => x.amount));
+
+    $('#upcomingExpSub').textContent = expAll.length
+      ? `${plural(expAll.length, 'item', 'items')} · to pay ${fmt(expUnpaidTotal)} · paid ${fmt(expPaidTotal)}`
+      : 'Nothing planned';
+    $('#upcomingIncSub').textContent = incAll.length
+      ? `${plural(incAll.length, 'item', 'items')} · expected ${fmt(incUnpaidTotal)} · received ${fmt(incPaidTotal)}`
+      : 'Nothing planned';
+    $('#upcomingSub').textContent = (expAll.length + incAll.length)
+      ? `To pay ${fmt(expUnpaidTotal)} · expected income ${fmt(incUnpaidTotal)}`
+      : 'No planned expenses or income';
+
+    const renderSide = (rows, kind) => {
+      const isInc = kind === 'income';
+      const card = $(isInc ? '#upcomingIncCard' : '#upcomingExpCard');
+      if (!rows.length) {
+        card.innerHTML = isInc
+          ? emptyState(ICONS.wallet, 'No upcoming income', 'Click "+ New income" to plan income you expect to get.')
+          : emptyState(ICONS.calendar, 'No upcoming expenses', 'Click "+ New expense" to plan a bill or a subscription.');
+        return;
+      }
+      const unpaid = rows.filter(x => !x.paid).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+      const paid = rows.filter(x => x.paid).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+      const overdue = unpaid.filter(x => x.date < todayY);
+      const soon = unpaid.filter(x => x.date >= todayY);
+      const max = Math.max(...rows.map(x => x.amount), 1);
+      const sign = isInc ? '+' : '−';
+      let idx = 0;
+      const rowHtml = x => {
+        const cat = CAT_MAP[x.category] || CAT_MAP.Others;
+        const src = SOURCE_MAP[x.source] || SOURCE_MAP.Inne;
+        const icon = isInc ? (ICONS[src.icon] || ICONS.dots) : (ICONS[cat.icon] || ICONS.dots);
+        const badge = isInc
+          ? `<span class="badge" style="--c:#a1a1aa">${esc(src.label)}</span>`
+          : `<span class="badge" style="--c:${cat.color}">${esc(cat.label)}</span>`;
+        const pct = Math.max(5, Math.round((x.amount / max) * 100));
+        const paidWord = isInc ? 'Received' : 'Paid';
+        const tip = x.paid
+          ? (isInc ? 'Untick to take the amount out of the balance' : 'Untick to add the amount back to the balance')
+          : (isInc ? 'Tick to add the amount to the balance right away' : 'Tick to subtract the amount from the balance right away');
+        return `<tr data-id="${esc(x.id)}" ${rowAttrs(x.id, idx++, 'up-row' + (x.paid ? ' paid' : ''))}>
+          <td class="check-cell"><label class="check" title="${tip}"><input type="checkbox" data-action="toggle-paid" data-id="${esc(x.id)}" ${x.paid ? 'checked' : ''} aria-label="${paidWord}: ${esc(x.name)}"><span class="box" aria-hidden="true">${ICONS.check}</span></label></td>
+          <td><div class="cell-name"><span class="avatar" aria-hidden="true">${icon}</span><span class="name">${esc(x.name)}</span></div></td>
+          <td><div class="up-meta">${badge}${typePill(x.type)}</div></td>
+          <td class="muted nowrap">${fmtDate(x.date)}</td>
+          ${amountCell(sign, x.amount, pct)}
+          <td class="num"><div class="actions">${actBtns('upcoming', x.id)}</div></td>
+        </tr>`;
+      };
+      const labelSoon = isInc ? 'Expected' : 'To pay';
+      const labelPaid = isInc ? 'Received' : 'Paid';
+      let body = '';
+      if (overdue.length) body += groupHeader('Overdue', `${sign}${fmt(sum(overdue.map(x => x.amount)))}`, 6) + overdue.map(rowHtml).join('');
+      if (soon.length) body += groupHeader(labelSoon, `${sign}${fmt(sum(soon.map(x => x.amount)))}`, 6) + soon.map(rowHtml).join('');
+      if (paid.length) body += groupHeader(labelPaid, `${sign}${fmt(sum(paid.map(x => x.amount)))}`, 6) + paid.map(rowHtml).join('');
+      card.innerHTML = `<div class="table-scroll"><table class="data-table up-table" aria-label="${isInc ? 'Upcoming income table' : 'Upcoming expenses table'}">
+        <thead><tr><th scope="col" class="check-cell">${isInc ? 'Rec.' : 'Paid'}</th><th scope="col">Name</th><th scope="col">${isInc ? 'Source' : 'Category'}</th><th scope="col">Date</th><th scope="col" class="num">Amount</th><th scope="col" class="num"><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>${body}</tbody>
+      </table></div>`;
     };
-    let body = '';
-    if (overdue.length) body += groupHeader('Po terminie', `−${fmt(sum(overdue.map(x => x.amount)))}`, 7) + overdue.map(rowHtml).join('');
-    if (soon.length) body += groupHeader('Do zapłaty', `−${fmt(sum(soon.map(x => x.amount)))}`, 7) + soon.map(rowHtml).join('');
-    if (paid.length) body += groupHeader('Opłacone', `−${fmt(paidTotal)}`, 7) + paid.map(rowHtml).join('');
-    card.innerHTML = `<div class="table-scroll"><table class="data-table wide" aria-label="Tabela upcoming expenses">
-      <thead><tr><th scope="col" class="check-cell">Paid</th><th scope="col">Nazwa</th><th scope="col">Kategoria</th><th scope="col">Typ</th><th scope="col">Data</th><th scope="col" class="num">Kwota</th><th scope="col" class="num"><span class="sr-only">Akcje</span></th></tr></thead>
-      <tbody>${body}</tbody>
-    </table></div>`;
+    renderSide(expAll, 'expense');
+    renderSide(incAll, 'income');
   }
 
   function renderAll() {
@@ -876,58 +905,67 @@
   }
 
   function amountField(value) {
-    return `<div class="field"><label for="f-amount">Kwota</label><div class="amount-input"><input id="f-amount" name="amount" type="text" inputmode="decimal" placeholder="0,00" value="${esc(value)}" data-autofocus autocomplete="off"><span>zł</span></div></div>`;
+    return `<div class="field"><label for="f-amount">Amount</label><div class="amount-input"><input id="f-amount" name="amount" type="text" inputmode="decimal" placeholder="0,00" value="${esc(value)}" data-autofocus autocomplete="off"><span>zł</span></div></div>`;
   }
 
-  function formFields(kind, item) {
+  function formFields(kind, item, subkind) {
     const amountVal = item.amount != null ? Number(item.amount).toFixed(2).replace('.', ',') : '';
     const dateVal = item.date || toYMD(today());
-    const nameField = (ph) => `<div class="field"><label for="f-name">Nazwa</label><input id="f-name" name="name" type="text" maxlength="60" placeholder="${ph}" value="${esc(item.name || '')}" data-autofocus autocomplete="off"></div>`;
-    const dateField = `<div class="field"><label for="f-date">Data</label><input id="f-date" name="date" type="date" value="${esc(dateVal)}"></div>`;
-    const catField = `<div class="field"><label for="f-category">Kategoria</label><select id="f-category" name="category">${optionsHtml(CATS.map(c => [c.id, c.label]), item.category || 'Others')}</select></div>`;
-    const typeField = `<div class="field"><label for="f-type">Typ</label><select id="f-type" name="type">${optionsHtml([['Fixed', 'Fixed'], ['Flexible', 'Flexible']], item.type || 'Flexible')}</select></div>`;
+    const nameField = (ph) => `<div class="field"><label for="f-name">Name</label><input id="f-name" name="name" type="text" maxlength="60" placeholder="${ph}" value="${esc(item.name || '')}" data-autofocus autocomplete="off"></div>`;
+    const dateField = `<div class="field"><label for="f-date">Date</label><input id="f-date" name="date" type="date" value="${esc(dateVal)}"></div>`;
+    const catField = `<div class="field"><label for="f-category">Category</label><select id="f-category" name="category">${optionsHtml(CATS.map(c => [c.id, c.label]), item.category || 'Others')}</select></div>`;
+    const srcField = (def) => `<div class="field"><label for="f-source">Source</label><select id="f-source" name="source">${optionsHtml(SOURCES.map(s => [s.id, s.label]), item.source || def)}</select></div>`;
+    const typeField = `<div class="field"><label for="f-type">Type</label><select id="f-type" name="type">${optionsHtml([['Fixed', 'Fixed'], ['Flexible', 'Flexible']], item.type || 'Flexible')}</select></div>`;
 
     if (kind === 'balance') {
       return amountField(amountVal)
-        + '<p class="field-hint">Saldo konta = saldo startowe + dochody − wydatki − opłacone upcoming. Możesz wpisać kwotę ujemną, np. -250.</p>';
+        + '<p class="field-hint">Account balance = starting balance + income − expenses + received upcoming income − paid upcoming expenses. You can enter a negative amount, e.g. -250.</p>';
     }
     if (kind === 'expense') {
-      return nameField('np. Zakupy spożywcze')
+      return nameField('e.g. Groceries')
         + `<div class="field-row">${amountField(amountVal)}${dateField}</div>`
         + `<div class="field-row">${catField}${typeField}</div>`;
     }
     if (kind === 'pocket') {
       const on = item.enabled !== false;
       return amountField(amountVal)
-        + `<label class="check check-field"><input type="checkbox" name="enabled"${on ? ' checked' : ''}><span class="box" aria-hidden="true">${ICONS.check}</span><span>Dodawaj automatycznie w niedzielę o 20:00</span></label>`
-        + '<p class="field-hint">Czas polski (Warszawa). Jeśli klikniesz „Odbierz” wcześniej, wpis doda się od razu, a automat pominie ten tydzień. Kwota trafia do salda konta.</p>';
+        + `<label class="check check-field"><input type="checkbox" name="enabled"${on ? ' checked' : ''}><span class="box" aria-hidden="true">${ICONS.check}</span><span>Add automatically every Sunday at 20:00</span></label>`
+        + '<p class="field-hint">Poland time (Warsaw). If you click "Claim" earlier, the entry is added right away and the automatic entry skips that week. The amount goes to your account balance.</p>';
     }
     if (kind === 'income') {
-      const sourceField = `<div class="field"><label for="f-source">Źródło / kategoria</label><select id="f-source" name="source">${optionsHtml(SOURCES.map(s => [s.id, s.id]), item.source || 'Wynagrodzenie')}</select></div>`;
-      return nameField('np. Wynagrodzenie')
+      return nameField('e.g. Salary')
         + `<div class="field-row">${amountField(amountVal)}${dateField}</div>`
-        + `<div class="field-row">${sourceField}${typeField}</div>`;
+        + `<div class="field-row">${srcField('Wynagrodzenie')}${typeField}</div>`;
     }
-    // upcoming
-    return nameField('np. Rachunek za prąd')
+    // upcoming — expenses or income
+    if (subkind === 'income') {
+      return nameField('e.g. Salary')
+        + `<div class="field-row">${amountField(amountVal)}${dateField}</div>`
+        + `<div class="field-row">${srcField('Wynagrodzenie')}${typeField}</div>`
+        + `<label class="check check-field"><input type="checkbox" name="paid"${item.paid ? ' checked' : ''}><span class="box" aria-hidden="true">${ICONS.check}</span><span>Received — adds the amount to the balance right away</span></label>`;
+    }
+    return nameField('e.g. Electricity bill')
       + `<div class="field-row">${amountField(amountVal)}${dateField}</div>`
       + `<div class="field-row">${catField}${typeField}</div>`
-      + `<label class="check check-field"><input type="checkbox" name="paid"${item.paid ? ' checked' : ''}><span class="box" aria-hidden="true">${ICONS.check}</span><span>Opłacone (Paid) — od razu zmniejsza saldo</span></label>`;
+      + `<label class="check check-field"><input type="checkbox" name="paid"${item.paid ? ' checked' : ''}><span class="box" aria-hidden="true">${ICONS.check}</span><span>Paid — subtracts the amount from the balance right away</span></label>`;
   }
 
-  function openModal(kind, item) {
-    modalCtx = { kind, id: item && item.id ? item.id : null };
+  function openModal(kind, item, sub) {
+    const subkind = kind === 'upcoming' ? ((item && item.kind) || sub || 'expense') : '';
+    modalCtx = { kind, id: item && item.id ? item.id : null, sub: subkind };
     const isEdit = !!(item && item.id);
     const titles = {
-      expense: isEdit ? 'Edytuj wydatek' : 'Nowy wydatek',
-      income: isEdit ? 'Edytuj dochód' : 'Nowy dochód',
-      upcoming: isEdit ? 'Edytuj upcoming' : 'Nowy upcoming',
-      balance: 'Saldo startowe',
-      pocket: 'Kieszonkowe — ustawienia',
+      expense: isEdit ? 'Edit expense' : 'New expense',
+      income: isEdit ? 'Edit income' : 'New income',
+      upcoming: isEdit
+        ? (subkind === 'income' ? 'Edit upcoming income' : 'Edit upcoming expense')
+        : (subkind === 'income' ? 'New upcoming income' : 'New upcoming expense'),
+      balance: 'Starting balance',
+      pocket: 'Pocket money settings',
     };
-    $('#modalTitle').textContent = titles[kind] || 'Nowy wpis';
-    $('#modalSubmit').textContent = kind === 'balance' ? 'Zapisz saldo' : (kind === 'pocket' ? 'Zapisz' : (isEdit ? 'Zapisz zmiany' : 'Dodaj'));
-    $('#modalBody').innerHTML = formFields(kind, item || {});
+    $('#modalTitle').textContent = titles[kind] || 'New entry';
+    $('#modalSubmit').textContent = kind === 'balance' ? 'Save balance' : (kind === 'pocket' ? 'Save' : (isEdit ? 'Save changes' : 'Add'));
+    $('#modalBody').innerHTML = formFields(kind, item || {}, subkind);
     const err = $('#formError');
     err.textContent = '';
     err.classList.remove('show');
@@ -968,23 +1006,23 @@
     const amount = parseAmount(fd.get('amount'));
 
     if (kind === 'pocket') {
-      if (!Number.isFinite(amount) || amount <= 0) return fail('Kwota musi być liczbą większą od zera.', amountInput);
+      if (!Number.isFinite(amount) || amount <= 0) return fail('Amount must be a number greater than zero.', amountInput);
       state.pocketCfg.amount = Math.round(amount * 100) / 100;
       state.pocketCfg.enabled = fd.get('enabled') === 'on';
       saveState();
       closeModal();
       renderAll();
-      toast('Ustawienia kieszonkowego zapisane');
+      toast('Pocket money settings saved');
       return;
     }
 
     if (kind === 'balance') {
-      if (!Number.isFinite(amount)) return fail('Podaj poprawną kwotę, np. 5200 lub 5200,50.', amountInput);
+      if (!Number.isFinite(amount)) return fail('Enter a valid amount, e.g. 5200 or 5200.50.', amountInput);
       state.startingBalance = amount;
       saveState();
       closeModal();
       renderAll();
-      toast('Saldo startowe zaktualizowane');
+      toast('Starting balance updated');
       return;
     }
 
@@ -992,9 +1030,9 @@
     const date = String(fd.get('date') || '');
     const nameInput = $('#f-name', modalForm);
     if (nameInput) nameInput.classList.remove('invalid');
-    if (!name) return fail('Podaj nazwę.', nameInput);
-    if (!Number.isFinite(amount) || amount <= 0) return fail('Kwota musi być liczbą większą od zera.', amountInput);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail('Wybierz poprawną datę.');
+    if (!name) return fail('Enter a name.', nameInput);
+    if (!Number.isFinite(amount) || amount <= 0) return fail('Amount must be a number greater than zero.', amountInput);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail('Choose a valid date.');
     const type = fd.get('type') === 'Fixed' ? 'Fixed' : 'Flexible';
 
     if (kind === 'expense') {
@@ -1018,21 +1056,27 @@
         state.incomes.push({ id: uid(), name, amount, source, type, date, createdAt: Date.now() });
       }
     } else if (kind === 'upcoming') {
+      const existing = id ? findItem('upcoming', id) : null;
+      const sub = existing ? (existing.kind || 'expense') : (modalCtx.sub || 'expense');
       const catRaw = String(fd.get('category') || 'Others');
       const category = CAT_MAP[catRaw] ? catRaw : 'Others';
+      const srcRaw = String(fd.get('source') || 'Inne');
+      const source = SOURCE_MAP[srcRaw] ? srcRaw : 'Inne';
       const paid = fd.get('paid') === 'on';
       if (id) {
-        const it = findItem('upcoming', id);
-        if (!it) return;
-        Object.assign(it, { name, amount, category, type, date, paid });
+        if (!existing) return;
+        if (sub === 'income') Object.assign(existing, { name, amount, source, type, date, paid });
+        else Object.assign(existing, { name, amount, category, type, date, paid });
+      } else if (sub === 'income') {
+        state.upcoming.push({ id: uid(), kind: 'income', name, amount, category: 'Others', source, type, date, paid, createdAt: Date.now() });
       } else {
-        state.upcoming.push({ id: uid(), name, amount, category, type, date, paid, createdAt: Date.now() });
+        state.upcoming.push({ id: uid(), kind: 'expense', name, amount, category, source: 'Inne', type, date, paid, createdAt: Date.now() });
       }
     }
     saveState();
     closeModal();
     renderAll();
-    toast(id ? 'Zmiany zapisane' : 'Dodano pozycję');
+    toast(id ? 'Changes saved' : 'Entry added');
   });
 
   function closeModal() {
@@ -1053,12 +1097,12 @@
     const [item] = arr.splice(idx, 1);
     saveState();
     renderAll();
-    const label = { expense: 'wydatek', income: 'dochód', upcoming: 'pozycję', pocket: 'wpis kieszonkowego' }[kind];
-    toast(`Usunięto ${label}`, () => {
+    const label = { expense: 'expense', income: 'income entry', upcoming: 'upcoming item', pocket: 'pocket money entry' }[kind];
+    toast(`Removed ${label}`, () => {
       arr.splice(Math.min(idx, arr.length), 0, item);
       saveState();
       renderAll();
-      toast('Przywrócono');
+      toast('Restored');
     });
   }
 
@@ -1076,13 +1120,21 @@
     }
     const p = balanceParts();
     setMoney('balance', $('#balanceValue'), p.balance, { duration: 750 });
-    pulseBalance(item.paid ? 'down' : 'up', item.paid ? -item.amount : item.amount);
+    const inc = item.kind === 'income';
+    const dirUp = inc ? item.paid : !item.paid;
+    pulseBalance(dirUp ? 'up' : 'down', dirUp ? item.amount : -item.amount);
     const r = getRange(ui.period);
     renderSummary(r);
     renderCharts(r);
     renderBalanceMetaOnly();
     clearTimeout(paidRerender);
-    paidRerender = setTimeout(() => { renderUpcoming(); toast(item.paid ? `Opłacono: ${item.name}` : `Cofnięto płatność: ${item.name}`); }, 420);
+    paidRerender = setTimeout(() => {
+      renderUpcoming();
+      const msg = inc
+        ? (item.paid ? `Received: ${item.name}` : `Receipt undone: ${item.name}`)
+        : (item.paid ? `Paid: ${item.name}` : `Payment undone: ${item.name}`);
+      toast(msg);
+    }, 420);
   }
 
   /* ---------- Zakładki ---------- */
@@ -1128,7 +1180,7 @@
     const act = e.target.closest('[data-action]');
     if (!act) return;
     const action = act.dataset.action;
-    if (action === 'add') openModal(act.dataset.kind, null);
+    if (action === 'add') openModal(act.dataset.kind, null, act.dataset.sub);
     else if (action === 'edit') {
       const it = findItem(act.dataset.kind, act.dataset.id);
       if (it) openModal(act.dataset.kind, it);
