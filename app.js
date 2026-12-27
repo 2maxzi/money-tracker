@@ -7,12 +7,12 @@
 
   // paleta monochromatyczna (odcienie szarości) — kolejno dla kategorii
   const CATS = [
-    { id: 'clothes', label: 'Clothes', color: '#fafafa', icon: 'clothes' },
-    { id: 'Shopping', label: 'Shopping', color: '#d4d4d8', icon: 'bag' },
-    { id: 'Housing', label: 'Housing', color: '#a1a1aa', icon: 'home' },
-    { id: 'Transportation', label: 'Transportation', color: '#8a8a93', icon: 'car' },
-    { id: 'Entertainment', label: 'Entertainment', color: '#63636b', icon: 'film' },
-    { id: 'Others', label: 'Others', color: '#4a4a52', icon: 'dots' },
+    { id: 'clothes', label: 'Clothes', color: 'var(--cat-1)', icon: 'clothes' },
+    { id: 'Shopping', label: 'Shopping', color: 'var(--cat-2)', icon: 'bag' },
+    { id: 'Housing', label: 'Housing', color: 'var(--cat-3)', icon: 'home' },
+    { id: 'Transportation', label: 'Transportation', color: 'var(--cat-4)', icon: 'car' },
+    { id: 'Entertainment', label: 'Entertainment', color: 'var(--cat-5)', icon: 'film' },
+    { id: 'Others', label: 'Others', color: 'var(--cat-6)', icon: 'dots' },
   ];
   const CAT_MAP = Object.fromEntries(CATS.map(c => [c.id, c]));
 
@@ -104,6 +104,49 @@
     if (kind === 'expense') renderExpenses();
     else if (kind === 'income') renderIncomes();
     else if (kind === 'pocket') renderPocket();
+  }
+
+  /* ---------- Wygląd: tryb jasny/ciemny i motyw kolorów ---------- */
+  const LOOK_KEY = 'money-tracker-look';
+  const LOOK_MODES = ['dark', 'light'];
+  const LOOK_THEMES = ['black', 'purple', 'ocean', 'rose', 'emerald', 'amber'];
+  const LOOK_COLORS = {
+    dark: { black: '#050505', purple: '#09040f', ocean: '#04090f', rose: '#0f0509', emerald: '#030b08', amber: '#0d0703' },
+    light: { black: '#f2f3f6', purple: '#f4f0fb', ocean: '#eef4fb', rose: '#fbf0f5', emerald: '#eef8f3', amber: '#fbf5ea' },
+  };
+  function loadLook() {
+    let o = {};
+    try { o = JSON.parse(localStorage.getItem(LOOK_KEY) || '{}') || {}; } catch (e) { o = {}; }
+    return {
+      mode: LOOK_MODES.includes(o.mode) ? o.mode : 'dark',
+      theme: LOOK_THEMES.includes(o.theme) ? o.theme : 'black',
+    };
+  }
+  let look = loadLook();
+  function syncSettingsUI() {
+    $$('#modeSeg button').forEach(b => {
+      const on = b.dataset.mode === look.mode;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    $$('#themeGrid .theme-opt').forEach(b => {
+      const on = b.dataset.theme === look.theme;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function applyLook(persist) {
+    const root = document.documentElement;
+    root.dataset.mode = look.mode;
+    root.dataset.theme = look.theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', (LOOK_COLORS[look.mode] && LOOK_COLORS[look.mode][look.theme]) || '#050505');
+    if (persist) { try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch (e) { /* brak miejsca */ } }
+    syncSettingsUI();
+  }
+  function setLook(patch) {
+    look = { ...look, ...patch };
+    applyLook(true);
   }
   const seenRows = new Set();
   const shown = new Map();
@@ -272,10 +315,10 @@
     const p = balanceParts();
     const plus = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(v));
     $('#balanceMeta').innerHTML = [
-      metaChip('#8a8a93', 'Start', fmt(state.startingBalance)),
-      metaChip('#ffffff', 'Income', plus(p.inc)),
-      metaChip('#a1a1aa', 'Expenses', '−' + fmt(p.exp)),
-      metaChip('#d4d4d8', 'Upcoming', plus(p.upInc - p.upExp)),
+      metaChip('var(--tone-start)', 'Start', fmt(state.startingBalance)),
+      metaChip('var(--tone-income)', 'Income', plus(p.inc)),
+      metaChip('var(--tone-expense)', 'Expenses', '−' + fmt(p.exp)),
+      metaChip('var(--tone-upcoming)', 'Upcoming', plus(p.upInc - p.upExp)),
     ].join('');
   }
 
@@ -374,7 +417,7 @@
       const len = Math.max(frac * C - gap, 5);
       const off = -offset;
       offset += frac * C;
-      return `<circle class="donut-seg" cx="80" cy="80" r="${R}" stroke="${c.color}" stroke-width="18" stroke-dasharray="0.01 ${C.toFixed(2)}" data-dash="${len.toFixed(2)} ${(C - len).toFixed(2)}" data-off="${off.toFixed(2)}"><title>${esc(c.label)}: ${fmt(c.value)}</title></circle>`;
+      return `<circle class="donut-seg" cx="80" cy="80" r="${R}" style="stroke:${c.color}" stroke-width="18" stroke-dasharray="0.01 ${C.toFixed(2)}" data-dash="${len.toFixed(2)} ${(C - len).toFixed(2)}" data-off="${off.toFixed(2)}"><title>${esc(c.label)}: ${fmt(c.value)}</title></circle>`;
     }).join('');
     wrap.innerHTML = `<svg viewBox="0 0 160 160" role="img" aria-label="Expenses by category"><circle class="donut-track" cx="80" cy="80" r="${R}" stroke-width="18"/>${segs}</svg>`;
     legend.innerHTML = byCat.map((c, i) => `<li style="animation-delay:${60 + i * 50}ms"><span class="dot" style="--c:${c.color}"></span><span class="l-name">${esc(c.label)}</span><span class="l-val">${fmt(c.value)}</span><span class="l-pct">${Math.round((c.value / total) * 100)}%</span></li>`).join('');
@@ -487,8 +530,8 @@
 
     body.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Balance over time">
       <defs>
-        <linearGradient id="lineStroke" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8a8a93"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#a1a1aa"/></linearGradient>
-        <linearGradient id="lineFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".22"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+        <linearGradient id="lineStroke" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--cat-4)"/><stop offset=".5" style="stop-color:var(--cat-1)"/><stop offset="1" style="stop-color:var(--cat-3)"/></linearGradient>
+        <linearGradient id="lineFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--cat-2);stop-opacity:.22"/><stop offset="1" style="stop-color:var(--cat-2);stop-opacity:0"/></linearGradient>
       </defs>
       ${grid}${ticks}
       <path class="line-area" d="${areaD}" fill="url(#lineFill)"/>
@@ -651,7 +694,7 @@
         const pct = Math.max(5, Math.round((x.amount / max) * 100));
         html += `<tr data-id="${esc(x.id)}" ${rowAttrs(x.id, idx++)}>
           <td><div class="cell-name"><span class="avatar" aria-hidden="true">${ICONS[src.icon] || ICONS.dots}</span><span class="name">${esc(x.name)}</span></div></td>
-          <td><span class="badge" style="--c:#a1a1aa">${esc(src.label)}</span></td>
+          <td><span class="badge" style="--c:var(--tone-src)">${esc(src.label)}</span></td>
           <td>${typePill(x.type)}</td>
           <td class="muted nowrap">${fmtDate(x.date)}</td>
           ${amountCell('+', x.amount, pct)}
@@ -815,7 +858,7 @@
         const pct = Math.max(5, Math.round((x.amount / max) * 100));
         html += `<tr data-id="${esc(x.id)}" ${rowAttrs(x.id, idx++)}>
           <td><div class="cell-name"><span class="avatar" aria-hidden="true">${ICONS.wallet}</span><span class="name">${esc(x.name)}</span></div></td>
-          <td><span class="badge" style="--c:#a1a1aa">${x.auto ? 'Automatic' : 'Manual'}</span></td>
+          <td><span class="badge" style="--c:var(--tone-src)">${x.auto ? 'Automatic' : 'Manual'}</span></td>
           <td class="muted nowrap">${fmtDate(x.date)}</td>
           ${amountCell('+', x.amount, pct)}
           <td class="num"><div class="actions">${actBtns('pocket', x.id)}</div></td>
@@ -869,7 +912,7 @@
         const src = SOURCE_MAP[x.source] || SOURCE_MAP.Inne;
         const icon = isInc ? (ICONS[src.icon] || ICONS.dots) : (ICONS[cat.icon] || ICONS.dots);
         const badge = isInc
-          ? `<span class="badge" style="--c:#a1a1aa">${esc(src.label)}</span>`
+          ? `<span class="badge" style="--c:var(--tone-src)">${esc(src.label)}</span>`
           : `<span class="badge" style="--c:${cat.color}">${esc(cat.label)}</span>`;
         const pct = Math.max(5, Math.round((x.amount / max) * 100));
         const paidWord = isInc ? 'Received' : 'Paid';
@@ -1164,6 +1207,25 @@
   /* ---------- Import CSV (date + amount) ---------- */
   const importModal = $('#importModal');
   const importForm = $('#importForm');
+  const settingsModal = $('#settingsModal');
+  const settingsForm = $('#settingsForm');
+
+  function openSettings() {
+    syncSettingsUI();
+    if (!settingsModal) return;
+    if (typeof settingsModal.showModal === 'function') { if (!settingsModal.open) settingsModal.showModal(); }
+    else settingsModal.setAttribute('open', '');
+  }
+  function closeSettings() {
+    if (!settingsModal) return;
+    if (typeof settingsModal.close === 'function') { if (settingsModal.open) settingsModal.close(); }
+    else settingsModal.removeAttribute('open');
+  }
+  if (settingsModal) {
+    if (settingsForm) settingsForm.addEventListener('submit', e => e.preventDefault());
+    settingsModal.addEventListener('click', e => { if (e.target === settingsModal) closeSettings(); });
+    settingsModal.addEventListener('cancel', e => { e.preventDefault(); closeSettings(); });
+  }
 
   function splitCsvLine(line, delim) {
     const out = [];
@@ -1553,8 +1615,12 @@
     else if (action === 'pocket-claim') claimPocket();
     else if (action === 'pocket-settings') openModal('pocket', { amount: state.pocketCfg.amount, enabled: state.pocketCfg.enabled });
     else if (action === 'edit-balance') openModal('balance', { amount: state.startingBalance });
-    else if (action === 'import-csv') openImport();
+    else if (action === 'import-csv') { closeSettings(); openImport(); }
     else if (action === 'import-close') closeImport();
+    else if (action === 'settings') openSettings();
+    else if (action === 'settings-close') closeSettings();
+    else if (action === 'set-mode') setLook({ mode: act.dataset.mode });
+    else if (action === 'set-theme') setLook({ theme: act.dataset.theme });
     else if (action === 'clear') openClearConfirm(act.dataset.kind);
     else if (action === 'show-more') {
       const k = act.dataset.kind;
@@ -1666,6 +1732,7 @@
 
   /* ---------- Start ---------- */
   function init() {
+    applyLook(false);
     try {
       if (!localStorage.getItem(STORAGE_KEY)) saveState();
     } catch (e) { /* localStorage niedostępny */ }

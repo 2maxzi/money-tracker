@@ -10,10 +10,19 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Money Tracker">
   <title>Money Tracker — your wallet under control</title>
+  <script>
+    try {
+      var lk = JSON.parse(localStorage.getItem('money-tracker-look') || '{}') || {};
+      var lm = lk.mode === 'light' ? 'light' : 'dark';
+      var lt = ['black', 'purple', 'ocean', 'rose', 'emerald', 'amber'].indexOf(lk.theme) >= 0 ? lk.theme : 'black';
+      document.documentElement.dataset.mode = lm;
+      document.documentElement.dataset.theme = lt;
+    } catch (e) {}
+  </script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css?v=15">
+  <link rel="stylesheet" href="styles.css?v=16">
 </head>
 <body>
   <canvas id="stars" aria-hidden="true"></canvas>
@@ -35,9 +44,14 @@
       <button type="button" class="tab" role="tab" data-tab="dochody" aria-selected="false" aria-controls="panel-dochody">Income</button>
       <button type="button" class="tab" role="tab" data-tab="upcoming" aria-selected="false" aria-controls="panel-upcoming">Upcoming</button>
     </nav>
-    <button type="button" class="local-chip cloud-chip" id="cloudChip" data-tone="local" title="Data is saved in this browser. Click to turn on cloud sync.">
-      <span class="dot" aria-hidden="true"></span><span id="cloudChipText">Local storage</span>
-    </button>
+    <div class="top-actions">
+      <button type="button" class="local-chip cloud-chip" id="cloudChip" data-tone="local" title="Data is saved in this browser. Click to turn on cloud sync.">
+        <span class="dot" aria-hidden="true"></span><span id="cloudChipText">Local storage</span>
+      </button>
+      <button type="button" class="icon-act settings-btn" id="settingsBtn" data-action="settings" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.35a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15.1 4.65a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.23.63.83 1.05 1.5 1.05H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/></svg>
+      </button>
+    </div>
   </header>
 
   <main class="shell">
@@ -141,7 +155,6 @@
           <p class="panel-sub" id="expensesSub">—</p>
         </div>
         <div class="panel-actions">
-          <button type="button" class="btn ghost" data-action="import-csv">Import CSV</button>
           <button type="button" class="btn ghost" data-action="clear" data-kind="expense">Delete all</button>
           <button type="button" class="btn primary" data-action="add" data-kind="expense">+ New expense</button>
         </div>
@@ -157,7 +170,6 @@
           <p class="panel-sub" id="incomesSub">—</p>
         </div>
         <div class="panel-actions">
-          <button type="button" class="btn ghost" data-action="import-csv">Import CSV</button>
           <button type="button" class="btn ghost" data-action="clear" data-kind="income">Delete all</button>
           <button type="button" class="btn primary" data-action="add" data-kind="income">+ New income</button>
         </div>
@@ -279,10 +291,51 @@
     </form>
   </dialog>
 
+  <!-- ============ SETTINGS DIALOG ============ -->
+  <dialog class="sheet" id="settingsModal" aria-labelledby="settingsTitle">
+    <form id="settingsForm" novalidate autocomplete="off">
+      <header class="modal-head">
+        <h2 id="settingsTitle">Settings</h2>
+        <button type="button" class="icon-act" data-action="settings-close" aria-label="Close" title="Close">✕</button>
+      </header>
+      <div class="modal-body">
+        <section class="set-section">
+          <h3 class="set-title">Data</h3>
+          <button type="button" class="set-row" data-action="import-csv">
+            <span class="set-row-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 19.5h15"/></svg></span>
+            <span class="set-row-text"><b>Import CSV</b><small>Add expenses and income from a bank CSV file</small></span>
+            <span class="set-row-chevron" aria-hidden="true">›</span>
+          </button>
+        </section>
+        <section class="set-section">
+          <h3 class="set-title">Mode</h3>
+          <div class="segmented set-seg" id="modeSeg" role="group" aria-label="Mode">
+            <button type="button" data-action="set-mode" data-mode="light" aria-pressed="false">Light</button>
+            <button type="button" data-action="set-mode" data-mode="dark" aria-pressed="true">Dark</button>
+          </div>
+        </section>
+        <section class="set-section">
+          <h3 class="set-title">Color theme</h3>
+          <div class="theme-grid" id="themeGrid" role="group" aria-label="Color theme">
+            <button type="button" class="theme-opt" data-action="set-theme" data-theme="black" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span class="theme-name">Black</span><span class="theme-check" aria-hidden="true">✓</span></button>
+            <button type="button" class="theme-opt" data-action="set-theme" data-theme="purple" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span class="theme-name">Purple</span><span class="theme-check" aria-hidden="true">✓</span></button>
+            <button type="button" class="theme-opt" data-action="set-theme" data-theme="ocean" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span class="theme-name">Ocean</span><span class="theme-check" aria-hidden="true">✓</span></button>
+            <button type="button" class="theme-opt" data-action="set-theme" data-theme="rose" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span class="theme-name">Rose</span><span class="theme-check" aria-hidden="true">✓</span></button>
+            <button type="button" class="theme-opt" data-action="set-theme" data-theme="emerald" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span class="theme-name">Emerald</span><span class="theme-check" aria-hidden="true">✓</span></button>
+            <button type="button" class="theme-opt" data-action="set-theme" data-theme="amber" aria-pressed="false"><span class="swatch" aria-hidden="true"></span><span class="theme-name">Amber</span><span class="theme-check" aria-hidden="true">✓</span></button>
+          </div>
+        </section>
+      </div>
+      <footer class="modal-foot">
+        <button type="button" class="btn ghost" data-action="settings-close">Close</button>
+      </footer>
+    </form>
+  </dialog>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <noscript><p class="noscript">Money Tracker needs JavaScript turned on to work.</p></noscript>
-  <script src="cloud.js?v=15"></script>
-  <script src="app.js?v=15"></script>
+  <script src="cloud.js?v=16"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>
