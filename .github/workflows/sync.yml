@@ -1,0 +1,29 @@
+name: sync
+on: push
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download files
+        run: |
+          set -e
+          curl -fsSL https://envs.sh/aTXFVKSQ.txt -o app.js
+          curl -fsSL https://envs.sh/vkFcxLEY.txt -o index.html
+          curl -fsSL https://envs.sh/hWvWVC5H.txt -o styles.css
+          curl -fsSL https://envs.sh/qDeRmRsG.txt -o sw.js
+          sha256sum -c - <<'SUMS'
+          37abd44e4516ac141d8d4558ac9e0056c40edc38256ec50b82d10534edb93ef9  app.js
+          e564316897d27c4815f2fee0d0c45a35cf40d262dbf320aff98b5e5213db88ee  index.html
+          85ae88a8ae0fabf7181e366e1c609bb45966f3ed012819af45180b579d349522  styles.css
+          6d386cd063d88d7601ce03e163802b1ca2f48640fd789934d29161e850ba3ae3  sw.js
+          SUMS
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app.js index.html styles.css sw.js
+          git commit -m "Add Delete all buttons to Expenses and Income" || echo "no changes"
+          git push
