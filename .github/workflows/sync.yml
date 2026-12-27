@@ -14,9 +14,10 @@ jobs:
       - name: Download and verify
         run: |
           set -e
-          curl -fsSL https://dpaste.com/6URQGTCRJ.txt -o cloud.js
+          curl -fsSL -A 'curl/8.5.0' https://dpaste.com/6URQGTCRJ.txt -o cloud.js
           echo "608c2bbc2cc02ed1fbc973781fcacbc9d8722a150b18112d169323d02474d4f9  cloud.js" | sha256sum -c -
-          curl -fsSL https://dpaste.com/F83CGFLJ9.txt -o sw.js
+          sleep 3
+          curl -fsSL -A 'curl/8.5.0' https://dpaste.com/F83CGFLJ9.txt -o sw.js
           echo "a1433fe7551bbd89982d809086855b9abe0e93f0263e924dba54462b5deddc80  sw.js" | sha256sum -c -
       - name: Commit
         run: |
