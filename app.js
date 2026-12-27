@@ -89,7 +89,7 @@
 
   /* ---------- Stan i zapis ---------- */
   let state = loadState();
-  const TABLE_PAGE = 100;
+  const TABLE_PAGE = 10;
   const ui = { tab: 'przeglad', period: 'miesiac', limit: { expense: TABLE_PAGE, income: TABLE_PAGE, pocket: TABLE_PAGE } };
   function resetTableLimits() {
     ui.limit = { expense: TABLE_PAGE, income: TABLE_PAGE, pocket: TABLE_PAGE };
