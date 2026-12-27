@@ -143,7 +143,7 @@ window.MTCloud = (() => {
 
   /* ---------- HTTP (Supabase Auth + REST) ---------- */
   async function call(path, opts = {}) {
-    const { method = 'GET', body, token, headers = {} } = opts;
+    const { method = 'GET', body, token, headers = {}, keepalive = false } = opts;
     const h = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + (token || SUPABASE_KEY), ...headers };
     if (body !== undefined) h['Content-Type'] = 'application/json';
     let res;
@@ -152,6 +152,7 @@ window.MTCloud = (() => {
         method,
         headers: h,
         body: body !== undefined ? JSON.stringify(body) : undefined,
+        keepalive: !!keepalive,
       });
     } catch (e) {
       throw httpErr('No connection to the cloud. Check your internet and try again.', 0);
@@ -178,13 +179,14 @@ window.MTCloud = (() => {
     return Array.isArray(rows) ? rows : [];
   }
 
-  async function pushVault() {
+  async function pushVault(keepalive = false) {
     const snapshot = JSON.stringify(bridge.getState());
     const res = await call('/rest/v1/vaults?on_conflict=user_id', {
       method: 'POST',
       token: meta.access_token,
       body: [{ user_id: meta.user_id, data: JSON.parse(snapshot), updated_at: new Date().toISOString() }],
       headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+      keepalive,
     });
     const saved = Array.isArray(res) ? res[0] : res;
     meta.lastSyncAt = (saved && saved.updated_at) || new Date().toISOString();
@@ -235,7 +237,7 @@ window.MTCloud = (() => {
       try {
         await ensureToken();
         if (meta.dirty || opts.forcePush) {
-          await pushVault();
+          await pushVault(!!opts.keepalive);
         } else if (opts.pull !== false) {
           const rows = await getVault();
           if (!rows.length) await pushVault();
@@ -266,7 +268,21 @@ window.MTCloud = (() => {
   function scheduleSync(delay = 900) {
     if (!connected()) return;
     clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => { syncNow({ pull: false }); }, delay);
+    syncTimer = setTimeout(() => { syncTimer = 0; syncNow({ pull: false }); }, delay);
+  }
+
+  // zapis w chmurze od razu, gdy aplikacja jest zamykana lub chowana w tle
+  function flushSync() {
+    if (!connected()) return;
+    if (!meta.dirty && !syncTimer) return;
+    clearTimeout(syncTimer);
+    syncTimer = 0;
+    if (busyPromise) {
+      busyPromise.finally(() => { if (meta.dirty) flushSync(); });
+      return;
+    }
+    lastPullAt = Date.now();
+    syncNow({ pull: false, forcePush: true, keepalive: true });
   }
 
   /* ---------- Połączenie frazą ---------- */
@@ -475,11 +491,17 @@ window.MTCloud = (() => {
     }
 
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden || !connected()) return;
+      if (document.hidden) { flushSync(); return; }
+      if (!connected()) return;
       const now = Date.now();
       if (now - lastPullAt < 5000) return;
       syncNow({ pull: true, notify: false });
     });
+
+    // zamknięcie karty / aplikacji na telefonie: wyślij zmiany od razu
+    window.addEventListener('pagehide', flushSync);
+    window.addEventListener('beforeunload', flushSync);
+    document.addEventListener('freeze', flushSync);
 
     window.addEventListener('online', () => {
       if (!connected()) return;
