@@ -577,6 +577,8 @@
     const rows = [...state.expenses].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
     const total = sum(rows.map(x => x.amount));
     const max = Math.max(...rows.map(x => x.amount), 1);
+    const clearBtn = $('[data-action="clear"][data-kind="expense"]');
+    if (clearBtn) clearBtn.disabled = !rows.length;
     $('#expensesSub').textContent = rows.length
       ? `${plural(rows.length, 'expense', 'expenses')} · total ${fmt(total)}`
       : 'Nothing here yet';
@@ -613,6 +615,8 @@
     const rows = [...state.incomes].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
     const total = sum(rows.map(x => x.amount));
     const max = Math.max(...rows.map(x => x.amount), 1);
+    const clearBtn = $('[data-action="clear"][data-kind="income"]');
+    if (clearBtn) clearBtn.disabled = !rows.length;
     $('#incomesSub').textContent = rows.length
       ? `${plural(rows.length, 'income entry', 'income entries')} · total ${fmt(total)}`
       : 'Nothing here yet';
@@ -977,6 +981,22 @@
     });
   }
 
+  function openClearConfirm(kind) {
+    const arr = state[ARR[kind]];
+    if (!arr.length) return;
+    const isExp = kind === 'expense';
+    const total = sum(arr.map(x => x.amount));
+    modalCtx = { kind: 'clear', target: kind, id: null, sub: '' };
+    $('#modalTitle').textContent = isExp ? 'Delete all expenses' : 'Delete all income';
+    $('#modalSubmit').textContent = 'Delete all';
+    $('#modalBody').innerHTML = `<p class="field-hint" style="font-size:.9rem;color:var(--soft)">This removes all ${plural(arr.length, isExp ? 'expense' : 'income entry', isExp ? 'expenses' : 'income entries')} (total ${fmt(total)}). You can click Undo right after.</p>`;
+    const err = $('#formError');
+    err.textContent = '';
+    err.classList.remove('show');
+    if (typeof modal.showModal === 'function') modal.showModal();
+    else modal.setAttribute('open', '');
+  }
+
   function parseAmount(str) {
     const s = String(str == null ? '' : str).trim().replace(/\s/g, '').replace(',', '.');
     if (!/^-?\d+(\.\d+)?$/.test(s)) return NaN;
@@ -1004,6 +1024,24 @@
     const amountInput = $('#f-amount', modalForm);
     if (amountInput) amountInput.classList.remove('invalid');
     const amount = parseAmount(fd.get('amount'));
+
+    if (kind === 'clear') {
+      const target = modalCtx.target;
+      const key = ARR[target];
+      if (!key) return;
+      const backup = state[key].slice();
+      state[key] = [];
+      saveState();
+      closeModal();
+      renderAll();
+      toast(`Removed all ${target === 'expense' ? 'expenses' : 'income entries'}`, () => {
+        state[key] = backup;
+        saveState();
+        renderAll();
+        toast('Restored');
+      });
+      return;
+    }
 
     if (kind === 'pocket') {
       if (!Number.isFinite(amount) || amount <= 0) return fail('Amount must be a number greater than zero.', amountInput);
@@ -1414,6 +1452,7 @@
     else if (action === 'edit-balance') openModal('balance', { amount: state.startingBalance });
     else if (action === 'import-csv') openImport();
     else if (action === 'import-close') closeImport();
+    else if (action === 'clear') openClearConfirm(act.dataset.kind);
   });
 
   document.addEventListener('change', e => {
