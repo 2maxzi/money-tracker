@@ -1206,44 +1206,108 @@
     return Math.round((neg ? -v : v) * 100) / 100;
   }
 
+  const CSV_HEAD_DATE = /(data|date|dzie\u0144|dzien)/i;
+  const CSV_HEAD_AMOUNT = /(kwota|amount|warto\u015b\u0107|wartosc|value|suma|transaction|obci\u0105\u017ceni|obciazeni|uznani|debit|credit|wp\u0142yw|wplyw|wydatek|przych\u00f3d|przychod)/i;
+  const CSV_HEAD_SKIP = /(saldo|balance|stan|numer|nr\b|licznik|count|lp\.?|id\b)/i;
+  const CSV_HEAD_CREDIT = /(uznani|credit|wp\u0142yw|wplyw|przych\u00f3d|przychod)/i;
+  const CSV_HEAD_DEBIT = /(obci\u0105\u017ceni|obciazeni|debit|wydatek)/i;
+
+  function csvHeaderCols(cells) {
+    const skip = h => CSV_HEAD_SKIP.test(h);
+    const dateCol = cells.findIndex(h => CSV_HEAD_DATE.test(h) && !skip(h));
+    const amtCol = cells.findIndex(h => CSV_HEAD_AMOUNT.test(h) && !skip(h) && !CSV_HEAD_DATE.test(h));
+    return { dateCol, amtCol };
+  }
+
   // Zamienia tekst CSV na listę wpisów: { date: 'YYYY-MM-DD', amount: liczba dodatnia, kind: 'expense' | 'income' }
   function parseStatement(text, mode) {
     const raw = String(text || '').replace(/\ufeff/g, '');
     const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const items = [];
-    let skipped = 0;
-    if (!lines.length) return { items, skipped };
+    if (!lines.length) return { items, skipped: 0 };
     const delim = detectDelim(raw);
-    let header = null, dateCol = -1, amtCol = -1;
-    for (const line of lines) {
-      const cells = splitCsvLine(line, delim);
-      if (!header && !cells.some(c => csvDate(c))) {
-        header = cells;
-        dateCol = header.findIndex(h => /(data|date|dzie\u0144|dzien)/i.test(h));
-        amtCol = header.findIndex(h => /(kwota|amount|warto\u015b\u0107|wartosc|value|suma|transaction)/i.test(h) && !/(saldo|balance|stan)/i.test(h));
-        continue;
-      }
-      const dIdx = (dateCol >= 0 && dateCol < cells.length && csvDate(cells[dateCol]))
-        ? dateCol : cells.findIndex(c => csvDate(c));
+    const rows = lines.map(l => splitCsvLine(l, delim));
+
+    // nagłówek: pierwszy wiersz bez daty, który wygląda na nazwy kolumn (data, kwota, saldo, opis...)
+    let header = null, start = 0;
+    for (let i = 0; i < Math.min(rows.length, 15); i++) {
+      const cells = rows[i];
+      if (cells.some(c => csvDate(c))) continue;
+      const hits = cells.filter(h => CSV_HEAD_DATE.test(h) || CSV_HEAD_AMOUNT.test(h) || CSV_HEAD_SKIP.test(h) || /(opis|description|szczeg\u00f3\u0142y|szczegoly)/i.test(h)).length;
+      if (hits >= 2 || (hits >= 1 && cells.length >= 2)) { header = cells; start = i + 1; break; }
+    }
+    const head = header ? csvHeaderCols(header) : { dateCol: -1, amtCol: -1 };
+
+    const valid = [];
+    let skipped = 0;
+    for (let i = start; i < rows.length; i++) {
+      const cells = rows[i];
+      const dIdx = (head.dateCol >= 0 && head.dateCol < cells.length && csvDate(cells[head.dateCol]))
+        ? head.dateCol : cells.findIndex(c => csvDate(c));
       if (dIdx < 0) { skipped++; continue; }
-      const date = csvDate(cells[dIdx]);
-      let aIdx = -1;
-      if (amtCol >= 0 && amtCol !== dIdx && amtCol < cells.length && Number.isFinite(csvAmount(cells[amtCol]))) aIdx = amtCol;
-      if (aIdx < 0) {
-        for (let i = cells.length - 1; i >= 0; i--) {
-          if (i === dIdx) continue;
-          if (header && header[i] && /(saldo|balance|stan)/i.test(header[i])) continue;
-          if (Number.isFinite(csvAmount(cells[i]))) { aIdx = i; break; }
+      valid.push({ cells, dIdx, date: csvDate(cells[dIdx]) });
+    }
+    if (!valid.length) return { items, skipped };
+
+    const skipCol = j => !!(header && header[j] && (CSV_HEAD_SKIP.test(header[j]) || CSV_HEAD_DATE.test(header[j])));
+    // 1) kolumna kwoty z nagłówka
+    let amtCol = (head.amtCol >= 0 && valid.some(r => Number.isFinite(csvAmount(r.cells[head.amtCol])))) ? head.amtCol : -1;
+    // 2) bez nagłówka: wybierz kolumnę, która wygląda na kwotę (minusy, grosze), a nie na saldo albo numer
+    if (amtCol < 0) {
+      const maxCols = Math.max(...valid.map(r => r.cells.length));
+      let best = -1, bestScore = -Infinity;
+      for (let j = 0; j < maxCols; j++) {
+        if (j === head.dateCol || skipCol(j)) continue;
+        let nums = 0, neg = 0, dec = 0, prev = null, mono = true;
+        for (const r of valid) {
+          const c = r.cells[j];
+          if (c == null || c === '') continue;
+          const v = csvAmount(c);
+          if (!Number.isFinite(v)) continue;
+          nums++;
+          if (v < 0) neg++;
+          if (/[.,]\d{1,2}$/.test(String(c).trim())) dec++;
+          if (prev !== null && Math.abs(v - prev - 1) > 1e-9) mono = false;
+          prev = v;
+        }
+        if (!nums) continue;
+        const score = neg * 5 + dec - (mono && nums > 2 ? 100 : 0);
+        if (score > bestScore) { bestScore = score; best = j; }
+      }
+      amtCol = best;
+    }
+
+    const hintFor = j => {
+      const h = header && header[j];
+      if (!h || CSV_HEAD_DATE.test(h)) return '';
+      if (CSV_HEAD_CREDIT.test(h)) return 'income';
+      if (CSV_HEAD_DEBIT.test(h)) return 'expense';
+      return '';
+    };
+
+    for (const r of valid) {
+      const cells = r.cells;
+      let amt = amtCol >= 0 ? csvAmount(cells[amtCol]) : NaN;
+      let kindHint = '';
+      if (Number.isFinite(amt)) {
+        //np. kolumna „Uznania” — zawsze dochód, „Obciążenia” — zawsze wydatek
+        kindHint = hintFor(amtCol);
+      } else {
+        // pusta komórka (osobne kolumny Obciążenia / Uznania) — szukaj liczby w innych kolumnach
+        for (let j = 0; j < cells.length; j++) {
+          if (j === r.dIdx || j === amtCol || skipCol(j)) continue;
+          const v = csvAmount(cells[j]);
+          if (!Number.isFinite(v)) continue;
+          amt = v; kindHint = hintFor(j); break;
         }
       }
-      if (aIdx < 0) { skipped++; continue; }
-      const amt = csvAmount(cells[aIdx]);
       if (!Number.isFinite(amt) || amt === 0) { skipped++; continue; }
       let kind;
-      if (mode === 'expense') kind = 'expense';
+      if (kindHint) kind = kindHint;
+      else if (mode === 'expense') kind = 'expense';
       else if (mode === 'income') kind = 'income';
       else kind = amt < 0 ? 'expense' : 'income';
-      items.push({ date, amount: Math.abs(amt), kind });
+      items.push({ date: r.date, amount: Math.abs(amt), kind });
     }
     return { items, skipped };
   }
@@ -1268,8 +1332,10 @@
       el.textContent = 'No rows found. Check the file: each row needs a date and an amount.';
       return;
     }
-    el.textContent = `Found ${plural(items.length, 'row', 'rows')}: ${exp.length} expenses (${fmt(sum(exp.map(x => x.amount)))}), ${inc.length} income (${fmt(sum(inc.map(x => x.amount)))}).`
+    const line1 = `Found ${plural(items.length, 'row', 'rows')}: ${exp.length} expenses (${fmt(sum(exp.map(x => x.amount)))}), ${inc.length} income (${fmt(sum(inc.map(x => x.amount)))}).`
       + (skipped ? ` Skipped ${plural(skipped, 'row', 'rows')}.` : '');
+    const sample = items.slice(0, 3).map(x => `${fmtDate(x.date)} ${x.kind === 'expense' ? '\u2212' : '+'}${fmt(x.amount)}`).join(', ');
+    el.innerHTML = `${esc(line1)}<br>First rows: ${esc(sample)}`;
   }
 
   function openImport() {
