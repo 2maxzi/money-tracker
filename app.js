@@ -1087,6 +1087,229 @@
   modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
   modal.addEventListener('cancel', e => { e.preventDefault(); closeModal(); });
 
+  /* ---------- Import CSV (date + amount) ---------- */
+  const importModal = $('#importModal');
+  const importForm = $('#importForm');
+
+  function splitCsvLine(line, delim) {
+    const out = [];
+    let cur = '', quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (quoted) {
+        if (ch === '"') {
+          if (line[i + 1] === '"') { cur += '"'; i++; }
+          else quoted = false;
+        } else cur += ch;
+      } else if (ch === '"') quoted = true;
+      else if (ch === delim) { out.push(cur); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur);
+    return out.map(s => s.trim());
+  }
+
+  function detectDelim(text) {
+    const lines = text.replace(/\ufeff/g, '').split(/\r?\n/).filter(l => l.trim()).slice(0, 30);
+    let best = ',', bestScore = 0;
+    for (const d of [';', '\t', ',', '|']) {
+      const score = lines.filter(l => splitCsvLine(l, d).length >= 2).length;
+      if (score > bestScore) { bestScore = score; best = d; }
+    }
+    return best;
+  }
+
+  function csvDate(s) {
+    const t = String(s == null ? '' : s).trim();
+    const mk = (y, m, d) => {
+      y = Number(y); m = Number(m); d = Number(d);
+      if (y < 1900 || y > 2200 || m < 1 || m > 12 || d < 1 || d > 31) return '';
+      const dt = new Date(y, m - 1, d);
+      if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return '';
+      return `${y}-${pad2(m)}-${pad2(d)}`;
+    };
+    let m;
+    if ((m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T].*)?$/))) return mk(m[1], m[2], m[3]);
+    if ((m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})(?:[ T].*)?$/))) {
+      const y = m[3].length === 2 ? '20' + m[3] : m[3];
+      return mk(y, m[2], m[1]);
+    }
+    return '';
+  }
+
+  function csvAmount(s) {
+    let t = String(s == null ? '' : s).trim();
+    if (!t) return NaN;
+    let neg = false;
+    if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1); }
+    t = t.replace(/[\s\u00a0']/g, '').replace(/z\u0142|pln/gi, '');
+    if (t.endsWith('-')) { neg = true; t = t.slice(0, -1); }
+    else if (t.startsWith('-')) { neg = true; t = t.slice(1); }
+    else if (t.startsWith('+')) t = t.slice(1);
+    if (!/^[\d.,]+$/.test(t)) return NaN;
+    const lastDot = t.lastIndexOf('.'), lastComma = t.lastIndexOf(',');
+    let dec = -1;
+    if (lastDot >= 0 && lastComma >= 0) dec = Math.max(lastDot, lastComma);
+    else if (lastComma >= 0) {
+      // 12,34 = decimal comma; 1,234 = thousands
+      if (t.indexOf(',') === lastComma && t.length - lastComma - 1 <= 2) dec = lastComma;
+    } else if (lastDot >= 0) {
+      // 1.234 = thousands; 12.34 = decimal dot
+      if (!(t.indexOf('.') === lastDot && t.length - lastDot - 1 === 3 && t.length <= 7)) dec = lastDot;
+    }
+    let clean = '';
+    for (let i = 0; i < t.length; i++) {
+      const ch = t[i];
+      if (ch === '.' || ch === ',') { if (i === dec) clean += '.'; }
+      else clean += ch;
+    }
+    const v = Number(clean);
+    if (!Number.isFinite(v)) return NaN;
+    return Math.round((neg ? -v : v) * 100) / 100;
+  }
+
+  // Zamienia tekst CSV na listę wpisów: { date: 'YYYY-MM-DD', amount: liczba dodatnia, kind: 'expense' | 'income' }
+  function parseStatement(text, mode) {
+    const raw = String(text || '').replace(/\ufeff/g, '');
+    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const items = [];
+    let skipped = 0;
+    if (!lines.length) return { items, skipped };
+    const delim = detectDelim(raw);
+    let header = null, dateCol = -1, amtCol = -1;
+    for (const line of lines) {
+      const cells = splitCsvLine(line, delim);
+      if (!header && !cells.some(c => csvDate(c))) {
+        header = cells;
+        dateCol = header.findIndex(h => /(data|date|dzie\u0144|dzien)/i.test(h));
+        amtCol = header.findIndex(h => /(kwota|amount|warto\u015b\u0107|wartosc|value|suma|transaction)/i.test(h) && !/(saldo|balance|stan)/i.test(h));
+        continue;
+      }
+      const dIdx = (dateCol >= 0 && dateCol < cells.length && csvDate(cells[dateCol]))
+        ? dateCol : cells.findIndex(c => csvDate(c));
+      if (dIdx < 0) { skipped++; continue; }
+      const date = csvDate(cells[dIdx]);
+      let aIdx = -1;
+      if (amtCol >= 0 && amtCol !== dIdx && amtCol < cells.length && Number.isFinite(csvAmount(cells[amtCol]))) aIdx = amtCol;
+      if (aIdx < 0) {
+        for (let i = cells.length - 1; i >= 0; i--) {
+          if (i === dIdx) continue;
+          if (header && header[i] && /(saldo|balance|stan)/i.test(header[i])) continue;
+          if (Number.isFinite(csvAmount(cells[i]))) { aIdx = i; break; }
+        }
+      }
+      if (aIdx < 0) { skipped++; continue; }
+      const amt = csvAmount(cells[aIdx]);
+      if (!Number.isFinite(amt) || amt === 0) { skipped++; continue; }
+      let kind;
+      if (mode === 'expense') kind = 'expense';
+      else if (mode === 'income') kind = 'income';
+      else kind = amt < 0 ? 'expense' : 'income';
+      items.push({ date, amount: Math.abs(amt), kind });
+    }
+    return { items, skipped };
+  }
+
+  function importMode() {
+    const el = $('#i-mode');
+    return el ? el.value : 'sign';
+  }
+
+  function updateImportPreview() {
+    const el = $('#importPreview');
+    if (!el) return;
+    const text = $('#i-text') ? $('#i-text').value : '';
+    if (!text.trim()) {
+      el.textContent = 'Choose a CSV file or paste rows. Each row needs a date and an amount. Names are set to \u201cExpense\u201d or \u201cIncome\u201d.';
+      return;
+    }
+    const { items, skipped } = parseStatement(text, importMode());
+    const exp = items.filter(x => x.kind === 'expense');
+    const inc = items.filter(x => x.kind === 'income');
+    if (!items.length) {
+      el.textContent = 'No rows found. Check the file: each row needs a date and an amount.';
+      return;
+    }
+    el.textContent = `Found ${plural(items.length, 'row', 'rows')}: ${exp.length} expenses (${fmt(sum(exp.map(x => x.amount)))}), ${inc.length} income (${fmt(sum(inc.map(x => x.amount)))}).`
+      + (skipped ? ` Skipped ${plural(skipped, 'row', 'rows')}.` : '');
+  }
+
+  function openImport() {
+    if (importForm && importForm.reset) importForm.reset();
+    const file = $('#i-file');
+    if (file) file.value = '';
+    const err = $('#importError');
+    if (err) { err.textContent = ''; err.classList.remove('show'); }
+    updateImportPreview();
+    if (typeof importModal.showModal === 'function') importModal.showModal();
+    else importModal.setAttribute('open', '');
+    requestAnimationFrame(() => { const t = $('#i-text'); if (t) t.focus(); });
+  }
+
+  function closeImport() {
+    if (typeof importModal.close === 'function') { if (importModal.open) importModal.close(); }
+    else importModal.removeAttribute('open');
+  }
+
+  function loadImportFile(file) {
+    if (!file) return;
+    const put = txt => {
+      const ta = $('#i-text');
+      if (ta) ta.value = String(txt || '');
+      updateImportPreview();
+    };
+    if (typeof file.text === 'function') { file.text().then(put).catch(() => {}); return; }
+    const reader = new FileReader();
+    reader.onload = () => put(reader.result);
+    reader.readAsText(file);
+  }
+
+  if (importForm) {
+    const fileInput = $('#i-file');
+    if (fileInput) fileInput.addEventListener('change', () => loadImportFile(fileInput.files && fileInput.files[0]));
+    const ta = $('#i-text');
+    if (ta) ta.addEventListener('input', updateImportPreview);
+    const modeSel = $('#i-mode');
+    if (modeSel) modeSel.addEventListener('change', updateImportPreview);
+
+    importForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const err = $('#importError');
+      const { items, skipped } = parseStatement($('#i-text') ? $('#i-text').value : '', importMode());
+      const fail = msg => {
+        if (!err) return;
+        err.textContent = msg;
+        err.classList.add('show');
+      };
+      if (!items.length) return fail('No rows to import. Choose a CSV file or paste rows with a date and an amount.');
+      const now = Date.now();
+      const addedIds = new Set();
+      items.forEach((it, i) => {
+        const base = { id: uid(), amount: it.amount, date: it.date, createdAt: now + i };
+        addedIds.add(base.id);
+        if (it.kind === 'expense') {
+          state.expenses.push({ ...base, name: 'Expense', category: 'Others', type: 'Flexible' });
+        } else {
+          state.incomes.push({ ...base, name: 'Income', source: 'Inne', type: 'Flexible' });
+        }
+      });
+      saveState();
+      closeImport();
+      renderAll();
+      const partial = skipped ? ` (${skipped} skipped)` : '';
+      toast(`Imported ${plural(items.length, 'entry', 'entries')}${partial}`, () => {
+        state.expenses = state.expenses.filter(x => !addedIds.has(x.id));
+        state.incomes = state.incomes.filter(x => !addedIds.has(x.id));
+        saveState();
+        renderAll();
+        toast('Import undone');
+      });
+    });
+
+    importModal.addEventListener('click', e => { if (e.target === importModal) closeImport(); });
+    importModal.addEventListener('cancel', e => { e.preventDefault(); closeImport(); });
+  }
+
   /* ---------- Akcje: dodaj / edytuj / usuń / paid ---------- */
   function deleteItem(kind, id) {
     const key = ARR[kind];
@@ -1189,6 +1412,8 @@
     else if (action === 'pocket-claim') claimPocket();
     else if (action === 'pocket-settings') openModal('pocket', { amount: state.pocketCfg.amount, enabled: state.pocketCfg.enabled });
     else if (action === 'edit-balance') openModal('balance', { amount: state.startingBalance });
+    else if (action === 'import-csv') openImport();
+    else if (action === 'import-close') closeImport();
   });
 
   document.addEventListener('change', e => {

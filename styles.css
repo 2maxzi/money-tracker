@@ -385,6 +385,8 @@ svg { display: block; }
 .pocket-sub { margin-top: 4px; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .pocket-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .pocket-actions .btn { padding: 9px 16px; font-size: .82rem; }
+.panel-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.panel-actions .btn { padding: 9px 16px; font-size: .82rem; }
 
 /* ---------- Nagłówki paneli i przyciski ---------- */
 .panel-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; padding: 0 6px; }
@@ -556,6 +558,22 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, .62); -webkit-backdrop-filter
 }
 .modal-body select option { background: #141415; color: #fff; }
 .modal-body input[type="date"]::-webkit-calendar-picker-indicator { opacity: .6; cursor: pointer; }
+.modal-body textarea {
+  width: 100%; resize: vertical; min-height: 110px; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .12); background-color: rgba(255, 255, 255, .045); color: #fff;
+  font-size: .86rem; line-height: 1.5; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; outline: none;
+  transition: border-color .25s ease, box-shadow .25s ease, background-color .25s ease;
+}
+.modal-body textarea::placeholder { color: rgba(244, 244, 245, .28); }
+.modal-body textarea:focus { border-color: rgba(255, 255, 255, .55); background-color: rgba(255, 255, 255, .07); box-shadow: 0 0 0 4px rgba(255, 255, 255, .08); }
+.modal-body input[type="file"] {
+  width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px dashed rgba(255, 255, 255, .2);
+  background: rgba(255, 255, 255, .03); color: var(--soft); font-size: .82rem; cursor: pointer;
+}
+.modal-body input[type="file"]::file-selector-button {
+  margin-right: 12px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, .08); color: #fff; font-weight: 600; font-size: .8rem; cursor: pointer;
+}
 .amount-input { position: relative; }
 .amount-input input { padding-right: 44px !important; font-variant-numeric: tabular-nums; }
 .amount-input span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: .84rem; color: var(--faint); pointer-events: none; }
@@ -621,6 +639,9 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, .62); -webkit-backdrop-filter
   .filters-range { width: 100%; text-align: center; padding: 0 0 4px; }
   .panel-head { flex-direction: column; align-items: stretch; gap: 12px; padding: 0 4px; }
   .panel-head .btn { width: 100%; }
+  .panel-head .panel-actions { width: 100%; }
+  .panel-head .panel-actions .btn { width: auto; flex: 1 1 0; }
+  .modal-body textarea { font-size: 16px; }
   .chart-card { padding: 20px 16px 18px; }
   .chart-head { flex-wrap: wrap; }
   .balance-meta { gap: 6px; }

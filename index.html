@@ -140,7 +140,10 @@
           <h2 class="panel-title">Expenses</h2>
           <p class="panel-sub" id="expensesSub">—</p>
         </div>
-        <button type="button" class="btn primary" data-action="add" data-kind="expense">+ New expense</button>
+        <div class="panel-actions">
+          <button type="button" class="btn ghost" data-action="import-csv">Import CSV</button>
+          <button type="button" class="btn primary" data-action="add" data-kind="expense">+ New expense</button>
+        </div>
       </div>
       <div class="card glass table-card" id="expensesCard"></div>
     </section>
@@ -152,7 +155,10 @@
           <h2 class="panel-title">Income</h2>
           <p class="panel-sub" id="incomesSub">—</p>
         </div>
-        <button type="button" class="btn primary" data-action="add" data-kind="income">+ New income</button>
+        <div class="panel-actions">
+          <button type="button" class="btn ghost" data-action="import-csv">Import CSV</button>
+          <button type="button" class="btn primary" data-action="add" data-kind="income">+ New income</button>
+        </div>
       </div>
       <div class="income-grid">
         <div class="card glass table-card" id="incomesCard"></div>
@@ -234,6 +240,40 @@
       <div class="modal-body" id="cloudBody"></div>
       <p class="form-error" id="cloudError" role="alert"></p>
       <footer class="modal-foot" id="cloudFoot"></footer>
+    </form>
+  </dialog>
+
+  <!-- ============ IMPORT DIALOG ============ -->
+  <dialog class="sheet" id="importModal" aria-labelledby="importTitle">
+    <form id="importForm" novalidate autocomplete="off">
+      <header class="modal-head">
+        <h2 id="importTitle">Import CSV</h2>
+        <button type="button" class="icon-act" data-action="import-close" aria-label="Close" title="Close">✕</button>
+      </header>
+      <div class="modal-body" id="importBody">
+        <div class="field">
+          <label for="i-file">CSV file</label>
+          <input id="i-file" name="file" type="file" accept=".csv,.txt,text/csv,text/plain">
+        </div>
+        <div class="field">
+          <label for="i-text">or paste rows</label>
+          <textarea id="i-text" name="text" rows="6" placeholder="2026-01-02;-45,90&#10;2026-01-03;2500,00" spellcheck="false"></textarea>
+        </div>
+        <div class="field">
+          <label for="i-mode">Type of rows</label>
+          <select id="i-mode" name="mode">
+            <option value="sign">Use the sign: minus = expense, plus = income</option>
+            <option value="expense">All rows are expenses</option>
+            <option value="income">All rows are income</option>
+          </select>
+        </div>
+        <p class="field-hint" id="importPreview">Choose a CSV file or paste rows. Each row needs a date and an amount. Names are set to “Expense” or “Income”.</p>
+      </div>
+      <p class="form-error" id="importError" role="alert"></p>
+      <footer class="modal-foot">
+        <button type="button" class="btn ghost" data-action="import-close">Cancel</button>
+        <button type="submit" class="btn primary" id="importSubmit">Import</button>
+      </footer>
     </form>
   </dialog>
 
