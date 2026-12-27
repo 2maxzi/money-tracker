@@ -1,5 +1,5 @@
 /* Money Tracker · service worker (offline: pliki aplikacji z pamięci podręcznej) */
-const CACHE = 'money-tracker-v4';
+const CACHE = 'money-tracker-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -47,7 +47,7 @@ self.addEventListener('fetch', event => {
         const index = await cache.match('./index.html');
         if (index) return index;
       }
-      return new Response('Brak połączenia z internetem.', {
+      return new Response('No internet connection.', {
         status: 503,
         headers: { 'Content-Type': 'text/plain; charset=utf-8' },
       });
